@@ -41,7 +41,17 @@ sealed class Central : IDisposable
                     code = c;
             }
             catch { }
-            throw new CaptureFailure(code, code == "DEVICE_UNAUTHORIZED" ? "Coletor não autorizado. Consulte a TI para recuperar o vínculo." : "Não foi possível concluir a comunicação com o servidor.");
+            throw new CaptureFailure(code, code switch
+            {
+                "ACTIVATION_INVALID" => "Código não reconhecido. Confira se foi copiado por completo.",
+                "ACTIVATION_EXPIRED" => "Este código expirou. Solicite um novo à TI.",
+                "ACTIVATION_USED" => "Este código já foi utilizado em outra instalação. Solicite outro à TI.",
+                "ACTIVATION_REVOKED" => "Esta autorização foi cancelada. Solicite um novo código à TI.",
+                "RATE_LIMIT" => "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.",
+                "DEVICE_UNAUTHORIZED" => "O vínculo não foi autorizado pelo servidor. Consulte a TI; não apague os dados locais.",
+                "TASK_EXPIRED" => "O prazo desta coleta terminou. Solicite uma nova coleta pelo painel.",
+                _ => "Não foi possível concluir a comunicação com o servidor. Os dados do vínculo foram preservados."
+            });
         }
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }

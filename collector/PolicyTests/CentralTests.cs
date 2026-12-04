@@ -11,8 +11,9 @@ namespace PrinterCollector {
 }
 static class CentralTests {
  sealed class Transport:HttpMessageHandler {
-  public bool LoseResponse=true,Unavailable;public int Activations,Results,Captures;public Guid TaskId=Guid.NewGuid(),CollectorId=Guid.NewGuid();
+  public string? ErrorCode; public bool LoseResponse=true,Unavailable;public int Activations,Results,Captures;public Guid TaskId=Guid.NewGuid(),CollectorId=Guid.NewGuid();
   protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token){
+   if(ErrorCode!=null)return new HttpResponseMessage(HttpStatusCode.BadRequest){Content=new StringContent(JsonSerializer.Serialize(new{code=ErrorCode}),System.Text.Encoding.UTF8,"application/json")};
    if(Unavailable)throw new HttpRequestException("simulated TLS/network failure");
    string path=req.RequestUri!.AbsolutePath;object body;
    if(path.EndsWith("activate")){Activations++;body=new{id=CollectorId};}
@@ -40,6 +41,15 @@ static class CentralTests {
    if(transport.Captures!=1||transport.Results!=2||transport.Activations!=1)throw new Exception("Must retry same report without recapture or reactivation");
    transport.Unavailable=true;try{await c.Tick(Capture,_=>{});throw new Exception("Expected unavailable");}catch(HttpRequestException){}
    if(State.Load<CentralConfig>(Central.ConfigPath)!=active)throw new Exception("Offline must preserve credential");
+   foreach(string code in new[]{"ACTIVATION_INVALID","ACTIVATION_EXPIRED","ACTIVATION_USED","ACTIVATION_REVOKED","RATE_LIMIT"}) {
+    File.Delete(Central.ConfigPath);
+    string privateToken=new string('x',43);Central.Prepare("192.168.30.200",privateToken);
+    var original=State.Load<CentralConfig>(Central.ConfigPath);
+    using var rejected=new Central(new Transport{ErrorCode=code});
+    try{await rejected.Tick(Capture,_=>{});throw new Exception("Expected rejection");}
+    catch(CaptureFailure e){if(e.Code!=code||e.Message.Contains(privateToken)||e.Message.Contains(original.Secret))throw new Exception("Unsafe or incorrect error");}
+    if(State.Load<CentralConfig>(Central.ConfigPath)!=original)throw new Exception("Rejection lost recovery data");
+   }
    Console.WriteLine("Central collector activation, authenticated upload, lost-response retry and offline persistence checks passed (mock transport/store; not Windows DPAPI).");
   }finally{if(Directory.Exists(State.Root))Directory.Delete(State.Root,true);}
  }

@@ -73,7 +73,10 @@ sealed class MainForm : Form
     async Task Safe(Func<Task> action)
     {
         if (busy)
+        {
+            SetStatus("Uma operação está em andamento. Aguarde a conclusão.");
             return;
+        }
         busy = true;
         try
         {
@@ -95,14 +98,22 @@ sealed class MainForm : Form
     Button Button(string text, Func<Task> action)
     {
         var b = new Button { Text = text, AutoSize = true, Padding = new Padding(10, 5, 10, 5), Margin = new Padding(0, 10, 0, 0) };
-        b.Click += async (_, _) => await Safe(action);
+        b.Click += async (_, _) =>
+        {
+            b.Enabled = false;
+            try { await Safe(action); }
+            finally { if (!b.IsDisposed) b.Enabled = true; }
+        };
         return b;
     }
     void CentralHome()
     {
         var p = Column();
-        p.Controls.Add(new Label { Text = "Uai Relatórios — conectado ao painel", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+        p.Controls.Add(new Label { Text = Central.NeedsEnrollment ? "Uai Relatórios — ativação pendente" : "Uai Relatórios — computador vinculado", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
         p.Controls.Add(new Label { Text = "A TI solicita as coletas pelo painel. Mantenha o aplicativo aberto na bandeja.\nServidor: " + Central.Server, AutoSize = true, MaximumSize = new Size(540, 0) });
+        if (!Central.NeedsEnrollment)
+            p.Controls.Add(new Label { Text = "Vínculo concluído. Não é necessário informar outro código.", AutoSize = true, MaximumSize = new Size(540, 0) });
+        p.Controls.Add(new Label { Text = "Versão " + State.Version + " LAB", AutoSize = true });
         p.Controls.Add(status);
         SetStatus("Conectando ao servidor…");
         p.Controls.Add(Button("Verificar conexão", CheckSchedule));

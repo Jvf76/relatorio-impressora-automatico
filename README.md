@@ -8,7 +8,7 @@ Suporte em https://relatorioimpressoras.uaitelecom.com.br.
 1. Entre no painel com a conta administrativa.
 2. Cadastre loja, modelo exato e série. Não habilite agendamento mensal nesta prova.
 3. Gere a autorização de vínculo da loja (uso único, validade de 10 minutos).
-4. Instale o LAB 0.3.0 no Windows autorizado. Informe IP da impressora e autorização.
+4. Instale o LAB 0.3.1 no Windows autorizado. Informe IP da impressora e autorização.
 5. Mantenha o coletor executando na bandeja; ele inicia ao login do usuário.
 6. No painel, clique em **Coletar todas as lojas agora**. Aguarde os resultados
    por até cinco minutos; depois baixe o PDF consolidado.

@@ -27,3 +27,26 @@ ainda não publicada. Próxima verificação real: sair pela bandeja e reabrir o
 para carregar o vínculo existente, então observar o estado sem inserir novo token.
 Se continuar falhando, será necessária instrumentação da próxima versão LAB para
 identificar a etapa real; não afirmar coleta homologada.
+
+## LAB 0.3.1
+
+A correção está incluída no novo instalador, preservando AppId, caminho central.bin
+e escopo DPAPI CurrentUser. Não desinstalar nem apagar dados para aplicar.
+Mensagens específicas para código inválido, expirado, usado, revogado e excesso
+de tentativas; teste verifica que a rejeição preserva prova de recuperação e
+não inclui token/credencial na mensagem. Operação em andamento tem feedback e
+botão fica desabilitado durante sua ação. Cabeçalho indica vínculo local salvo,
+sem confundir com presença online, e mostra a versão LAB.
+
+Próxima prova: copiar/verificar pacote, sair pela bandeja, atualizar com o mesmo
+usuário Windows, abrir e verificar conexão. Não informar outro token se o vínculo
+existente for carregado. Se falhar, logs CENTRAL_STEP_FAILED agora identificam
+a etapa sem segredos. Nenhum Windows ou vínculo no servidor foi alterado na VM.
+
+Artefato: `/home/agenda/entregas-impressoras/UaiRelatorios-Setup-0.3.1-Lab.exe`
+
+Tamanho: 325372794 bytes. SHA-256: `62496D17F00E02D59EB13B257B9ACF51589FD273EEAB97DA445008092BBF2A31`.
+
+LAB sem Authenticode. Manifesto dos fontes conferido e compilação concluída.
+Testes .NET aprovados com armazenamento/transporte simulados; execução desta
+versão no Windows, DPAPI e coleta real ainda pendentes.
