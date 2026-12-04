@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+**/node_modules/
+**/target/
+.local/
+artifacts/
+reports/
+logs/
+*.pfx
+*.p12
+*.key
