@@ -52,8 +52,7 @@ function App() {
     [edit, setEdit] = useState<Store | {} | null>(null),
     [activation, setActivation] = useState(""),
     [reports, setReports] = useState<any[] | null>(null),
-    [deliveries, setDeliveries] = useState<any[] | null>(null),
-    [release, setRelease] = useState(false);
+    [deliveries, setDeliveries] = useState<any[] | null>(null);
   async function task(fn: () => Promise<void>) {
     setError("");
     setBusy(true);
@@ -130,7 +129,6 @@ function App() {
           uai<span>relatórios</span>
         </div>
         <nav>
-          <button onClick={() => setRelease(true)}>Atualizações do app</button>
           <button onClick={() => setDeliveries(null)}>Impressoras</button>
           <button
             onClick={() =>
@@ -361,71 +359,6 @@ function App() {
               </button>
             </footer>
           </>
-        )}
-        {release && (
-          <div className="overlay">
-            <section
-              className="dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Publicar atualização"
-            >
-              <h2>Publicar atualização do coletor</h2>
-              <p>
-                Somente pacotes assinados pelo editor previamente autorizado são
-                aceitos pelo aplicativo. O LAB inicial bloqueia atualizações até
-                configurar esse certificado.
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  void task(async () => {
-                    await api("release", "PUT", {
-                      version: f.get("version"),
-                      url: f.get("url"),
-                      sha256: f.get("sha256"),
-                      size: Number(f.get("size")),
-                    });
-                    setRelease(false);
-                  });
-                }}
-              >
-                <label>
-                  Versão
-                  <input
-                    name="version"
-                    placeholder="0.2.0"
-                    pattern="[0-9]+\.[0-9]+\.[0-9]+"
-                    required
-                  />
-                </label>
-                <label>
-                  Endereço HTTPS do instalador
-                  <input name="url" type="url" required />
-                </label>
-                <label>
-                  SHA-256
-                  <input name="sha256" pattern="[a-fA-F0-9]{64}" required />
-                </label>
-                <label>
-                  Tamanho em bytes
-                  <input
-                    name="size"
-                    type="number"
-                    min="1"
-                    max="536870912"
-                    required
-                  />
-                </label>
-                <button disabled={busy}>Publicar</button>
-                <button type="button" onClick={() => setRelease(false)}>
-                  Cancelar
-                </button>
-                {error && <p role="alert">{error}</p>}
-              </form>
-            </section>
-          </div>
         )}
         {edit && (
           <div className="overlay">
