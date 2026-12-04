@@ -6,7 +6,7 @@ sem edição de serviços ou bancos do Uai Suporte. E-mail desativado por padrã
 
 O pacote inclui Java, JAR, frontend compilado, script e manifesto SHA-256.
 Execute install.py com sudo em terminal interativo. Informe e-mail válido para
-avisos do certificado Let's Encrypt e defina a senha administrativa (mínimo 12
+avisos do certificado Let's Encrypt e defina a senha administrativa (mínimo 8
 caracteres), confirmando-a. Usuário do painel: admin. Não é a senha SMTP.
 O hash bcrypt é calculado por stdin, sem senha em argv ou arquivo. Configuração
 com segredos em /etc/uai-printers/server.env, somente root, lida pelo systemd.
@@ -46,3 +46,14 @@ Coleta sob demanda de todas as lojas, PDF único consolidado e adaptação do ap
 0.2.1 local ao servidor ainda são próximos trabalhos; não estão concluídos nesta
 preparação. Nenhum envio real ou instalação Windows é realizado pelo script.
 Backup periódico do banco e retenção precisam ser configurados antes de produção.
+
+## Verificação após execução administrativa — 04/12/2026
+
+Serviços uai-printers, uai-printers-db e nginx ativos. Banco em
+127.0.0.1:55440; API em loopback:18081. HTTPS direto da VM ao domínio
+retornou 200 no painel e /api/csrf, com validação TLS habilitada.
+/api/stores sem login retornou 401. Certificado apresentado inclui
+relatorioimpressoras.uaitelecom.com.br no SAN. Testes diretos usaram
+curl --noproxy '*'; a rota padrão do curl apresentou certificado incompatível,
+não usado como evidência de sucesso nem contornado com -k.
+Login em navegador externo, SMTP e coleta Windows ainda pendentes.
