@@ -9,7 +9,7 @@ SMTP não é um servidor próprio a implantar.
 
 ## Instalar e configurar
 
-1. Instale `UaiRelatorios-Setup-0.2.0-Lab.exe` no usuário Windows que utiliza o PC.
+1. Instale `UaiRelatorios-Setup-0.2.1-Lab.exe` no usuário Windows que utiliza o PC.
 2. Abra Uai Relatórios e informe loja, IP local da impressora e número de série.
 3. Sem configurar e-mail, já é possível salvar e usar **Coletar PDF agora**.
 4. Confira o PDF em **Abrir pasta de relatórios**, comparando com a impressora.

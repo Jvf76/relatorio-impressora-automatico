@@ -1,5 +1,5 @@
 #ifndef Version
-#define Version "0.2.0"
+#define Version "0.2.1"
 #endif
 #ifndef Payload
 #error Payload must point to the published win-x64 directory

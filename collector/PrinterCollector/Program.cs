@@ -75,6 +75,7 @@ sealed class MainForm : Form
             failures = 0;
             retry = DateTimeOffset.UtcNow.AddMinutes(1);
         }
+        catch(CaptureFailure e){failures++;retry=DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures));State.Log($"CAPTURE_FAILED code={e.Code}");SetStatus(e.Message+" ["+e.Code+"]");}
         catch (Exception e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"LOCAL_ACTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); SetStatus("Não foi possível concluir. Confira impressora, configuração do e-mail e logs. " + (settings?.Enabled == true ? "Nova verificação agendada." : "Nenhum envio automático está habilitado.")); }
         finally { busy = false; }
     }
