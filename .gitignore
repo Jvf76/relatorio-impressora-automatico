@@ -12,3 +12,7 @@ logs/
 *.pfx
 *.p12
 *.key
+**/dist/
+**/*.tsbuildinfo
+**/test-results/
+**/playwright-report/

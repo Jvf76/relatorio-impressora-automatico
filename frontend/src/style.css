@@ -1,0 +1,268 @@
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #243342;
+  background: #f3f6fa;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  padding: 22px 4vw;
+  background: white;
+  border-bottom: 1px solid #dce3ec;
+}
+.brand {
+  font-size: 34px;
+  font-weight: 850;
+  color: #bc151c;
+  letter-spacing: -2px;
+}
+.brand span {
+  font-size: 16px;
+  color: #344c64;
+  letter-spacing: 0;
+  font-weight: 500;
+  margin-left: 14px;
+}
+nav {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+}
+main {
+  max-width: 1440px;
+  margin: auto;
+  padding: 36px 4vw;
+}
+h1 {
+  font-size: 30px;
+  letter-spacing: -0.6px;
+  margin: 6px 0 12px;
+}
+h2 {
+  font-size: 21px;
+}
+p {
+  line-height: 1.6;
+  color: #536678;
+  max-width: 80ch;
+}
+.subtitle {
+  font-size: 14px;
+  margin: 0;
+  color: #687e93;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+button {
+  background: #214d73;
+  color: white;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font:
+    600 14px "Segoe UI",
+    sans-serif;
+  padding: 11px 17px;
+  cursor: pointer;
+}
+button:hover {
+  background: #173a59;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.quiet,
+nav button,
+footer button {
+  background: white;
+  color: #244d71;
+  border-color: #cfdae5;
+}
+.table {
+  background: white;
+  border: 1px solid #dbe3ed;
+  border-radius: 8px;
+  overflow: auto;
+  min-height: 220px;
+}
+.table > p {
+  padding: 24px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #62778b;
+  background: #f9fbfd;
+}
+th,
+td {
+  padding: 18px;
+  border-bottom: 1px solid #e8edf3;
+}
+td {
+  font-size: 14px;
+}
+small {
+  display: block;
+  color: #64778a;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.status {
+  font-size: 12px;
+  padding: 5px 8px;
+  background: #eef3f8;
+  border-radius: 4px;
+}
+details {
+  position: relative;
+}
+summary {
+  cursor: pointer;
+  color: #214d73;
+}
+.actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.actions button {
+  padding: 7px 10px;
+}
+footer {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 20px 0;
+  font-size: 14px;
+}
+.empty {
+  padding: 30px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #142a4680;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+.dialog {
+  background: white;
+  border-radius: 8px;
+  padding: 28px;
+  max-width: 680px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 20px 70px #132d4933;
+}
+label {
+  display: block;
+  font-size: 14px;
+  margin: 12px 0;
+}
+input {
+  display: block;
+  width: 100%;
+  border: 1px solid #becddd;
+  border-radius: 4px;
+  padding: 11px;
+  font: inherit;
+  margin-top: 6px;
+}
+input:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #dfad35;
+  outline-offset: 3px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.check input {
+  width: auto;
+}
+.columns {
+  display: flex;
+  gap: 12px;
+}
+.columns > * {
+  flex: 1;
+}
+.dialog button {
+  margin: 8px 10px 0 0;
+}
+.error,
+[role="alert"] {
+  color: #b32532;
+}
+.login {
+  max-width: 450px;
+  margin: 8vh auto;
+  background: white;
+  border: 1px solid #dbe3ed;
+  border-radius: 8px;
+  padding: 32px;
+}
+.login h1 {
+  font-size: 25px;
+}
+.login button {
+  width: 100%;
+  margin-top: 12px;
+}
+a {
+  color: #214d73;
+}
+@media (max-width: 700px) {
+  header {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .heading {
+    display: block;
+  }
+  .heading > button {
+    margin-top: 10px;
+  }
+  main {
+    padding: 24px 16px;
+  }
+  .columns {
+    display: block;
+  }
+  .login {
+    margin: 24px 16px;
+  }
+  .brand {
+    font-size: 28px;
+  }
+}

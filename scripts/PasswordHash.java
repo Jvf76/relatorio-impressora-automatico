@@ -1,0 +1,2 @@
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+class PasswordHash { public static void main(String[] args){var c=System.console();if(c==null)throw new IllegalStateException("Execute em um terminal interativo.");char[] password=c.readPassword("Senha administrativa: ");if(password.length<12)throw new IllegalArgumentException("Use pelo menos 12 caracteres.");System.out.println(new BCryptPasswordEncoder(12).encode(new String(password)));java.util.Arrays.fill(password,'\0');}}

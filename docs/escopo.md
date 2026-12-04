@@ -1,4 +1,7 @@
-# Escopo e arquitetura proposta
+# Escopo acordado
+
+Este documento registra o escopo. O estado implementado e as limitações do LAB
+estão em [implementação](implementacao.md); itens propostos não são homologação.
 
 ## Requisitos confirmados
 

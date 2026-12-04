@@ -1,0 +1,9 @@
+.git
+.local
+.env
+artifacts
+**/node_modules
+**/target
+**/bin
+**/obj
+collector

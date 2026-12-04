@@ -1,0 +1,36 @@
+name: uai-printer-reports
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: printers
+      POSTGRES_USER: printers
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure .env}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U printers"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  backend:
+    build:
+      context: .
+      dockerfile: deployment/backend.Dockerfile
+    env_file: .env
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      DATABASE_URL: jdbc:postgresql://db:5432/printers
+      POSTGRES_USER: printers
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: deployment/web.Dockerfile
+    ports: ["${LAB_BIND_IP:-127.0.0.1}:${LAB_HTTPS_PORT:-8444}:8443"]
+    volumes: ["./.local/tls:/certs:ro"]
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  db:
