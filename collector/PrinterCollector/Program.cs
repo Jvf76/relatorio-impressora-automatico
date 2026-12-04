@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.Web.WebView2.WinForms;
 namespace PrinterCollector;
 
@@ -8,68 +7,50 @@ static class Program
     static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        using var mutex = new Mutex(true, "Local\\UaiPrinterCollector-" + Environment.UserName, out bool first);
+        if (!first)
+        {
+            MessageBox.Show("Saia do aplicativo pelo ícone próximo ao relógio antes de continuar.");
+            Environment.ExitCode = 2;
+            return;
+        }
         if (args.Contains("--remove-data"))
         {
             try
             {
-                RemoveData().GetAwaiter().GetResult();
+                if (Directory.Exists(State.Root))
+                    Directory.Delete(State.Root, true);
             }
-            catch { MessageBox.Show("Não foi possível revogar o coletor. Confira conexão e certificado do servidor e tente novamente. Os dados foram preservados."); Environment.ExitCode = 2; }
-            return;
-        }
-        using var mutex = new Mutex(true, "Local\\UaiPrinterCollector-" + Environment.UserName, out bool first);
-        if (!first)
-        {
-            MessageBox.Show("O coletor já está aberto perto do relógio do Windows.");
+            catch { MessageBox.Show("Não foi possível remover os dados locais. Feche o aplicativo e tente novamente."); Environment.ExitCode = 2; }
             return;
         }
         Application.Run(new MainForm(args.Contains("--background")));
     }
-    static async Task RemoveData()
-    {
-        using var mutex = new Mutex(true, "Local\\UaiPrinterCollector-" + Environment.UserName, out bool first);
-        if (!first)
-            throw new InvalidOperationException("EXIT_TRAY_FIRST");
-        if (File.Exists(State.SettingsPath))
-        {
-            var s = State.Load<Settings>(State.SettingsPath);
-            if (s.CollectorId != null)
-                try
-                {
-                    await State.Post(s, "api/collector/unregister", new
-                    {
-                    });
-                }
-                catch (UnauthorizedAccessException) {/* Already revoked. */}
-        }
-        if (Directory.Exists(State.Root))
-            Directory.Delete(State.Root, true);
-    }
 }
 sealed class MainForm : Form
 {
-    Settings? settings; readonly NotifyIcon tray; readonly Label status = new() { AutoSize = true, MaximumSize = new Size(560, 0) }; readonly Panel content = new() { Dock = DockStyle.Fill, Padding = new Padding(24) }; bool quitting, busy; string? lastPdf; DateTime next = DateTime.MinValue; int failures; int networkFailures; readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 };
+    Settings? settings; readonly NotifyIcon tray; readonly Label status = new() { AutoSize = true, MaximumSize = new Size(560, 0) }; readonly Panel content = new() { Dock = DockStyle.Fill, Padding = new Padding(24) }; readonly LocalJournal journal = new(); readonly LocalDelivery delivery; readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 }; bool quitting, busy; DateTimeOffset retry = DateTimeOffset.MinValue; int failures; string? lastPdf;
     public MainForm(bool background)
     {
         Text = "Uai Relatórios de Impressoras";
-        Size = new Size(640, 470);
-        MinimumSize = Size;
+        Size = new Size(660, 700);
+        MinimumSize = new Size(620, 500);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10);
         Icon = SystemIcons.Application;
         Controls.Add(content);
+        delivery = new LocalDelivery(journal, new SmtpReportMail(), CaptureReport, () => DateTimeOffset.UtcNow);
         tray = new NotifyIcon { Icon = Icon, Text = "Uai Relatórios", Visible = true };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir Uai Relatórios", null, (_, _) => Open());
-        menu.Items.Add("Coletar agora", null, async (_, _) => await Collect());
-        menu.Items.Add("Verificar atualização", null, async (_, _) => { try { await CheckUpdate(); } catch { SetStatus("Atualização não concluída. Confira conexão e assinatura com a TI."); State.Log("UPDATE_FAILED"); } });
-        menu.Items.Add("Sair", null, (_, _) => { if (MessageBox.Show("A coleta ficará pausada até abrir o aplicativo novamente. Sair?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) { quitting = true; Close(); } });
+        menu.Items.Add("Coletar PDF", null, async (_, _) => await Safe(CollectOnly));
+        menu.Items.Add("Sair", null, (_, _) => { if (MessageBox.Show("A coleta e o envio ficarão pausados até abrir o aplicativo novamente. Sair?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) { quitting = true; Close(); } });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Open();
         FormClosing += (_, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
         FormClosed += (_, _) => { timer.Stop(); tray.Dispose(); };
-        Shown += async (_, _) => { try { if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); if (settings.CollectorId == null) await Activate(settings); Home(); if (background) Hide(); await Collect(); } else Setup(); } catch { status.Text = "Não foi possível recuperar o cadastro. Confira conexão ou procure a TI. Os dados locais foram preservados."; content.Controls.Add(status); if (settings?.CollectorId == null && settings != null) Pending(); } };
-        timer.Tick += async (_, _) => { if (settings?.CollectorId == null || busy) return; try { if (DateTime.UtcNow >= next) await Collect(); else await Heartbeat(); } catch (UnauthorizedAccessException) { timer.Stop(); SetStatus("Cadastro revogado. Procure a TI."); State.Log("REVOKED"); } catch { networkFailures = Math.Min(5, networkFailures + 1); timer.Interval = (int)TimeSpan.FromMinutes(Math.Pow(2, networkFailures)).TotalMilliseconds; SetStatus("Sem comunicação. Nova tentativa automática agendada."); State.Log("SERVER_UNAVAILABLE"); } };
+        Shown += async (_, _) => { try { if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); Home(); if (background) Hide(); await Safe(CheckSchedule); } else Configure(); } catch { SetStatus("Não foi possível ler a configuração protegida. Os dados foram preservados; procure a TI."); content.Controls.Add(status); } };
+        timer.Tick += async (_, _) => { if (!busy && DateTimeOffset.UtcNow >= retry) await Safe(CheckSchedule); };
         timer.Start();
     }
     void Open()
@@ -83,6 +64,20 @@ sealed class MainForm : Form
         status.Text = text;
         tray.Text = "Uai Relatórios — " + (text.Length > 40 ? text[..40] : text);
     }
+    async Task Safe(Func<Task> action)
+    {
+        if (busy)
+            return;
+        busy = true;
+        try
+        {
+            await action();
+            failures = 0;
+            retry = DateTimeOffset.UtcNow.AddMinutes(1);
+        }
+        catch (Exception e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"LOCAL_ACTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); SetStatus("Não foi possível concluir. Confira impressora, configuração do e-mail e logs. " + (settings?.Enabled == true ? "Nova verificação agendada." : "Nenhum envio automático está habilitado.")); }
+        finally { busy = false; }
+    }
     FlowLayoutPanel Column()
     {
         content.Controls.Clear();
@@ -90,128 +85,120 @@ sealed class MainForm : Form
         content.Controls.Add(p);
         return p;
     }
-    Button Button(string title, Func<Task> action)
+    Button Button(string text, Func<Task> action)
     {
-        var b = new Button { Text = title, AutoSize = true, Padding = new Padding(10, 4, 10, 4), Margin = new Padding(0, 10, 12, 0) };
-        b.Click += async (_, _) => { b.Enabled = false; try { await action(); } catch (Exception e) { State.Log("ACTION_FAILED"); SetStatus(e is HttpRequestException ? "Não foi possível conectar. Confira rede e certificado TLS." : e.Message); } finally { b.Enabled = true; } };
+        var b = new Button { Text = text, AutoSize = true, Padding = new Padding(10, 5, 10, 5), Margin = new Padding(0, 10, 0, 0) };
+        b.Click += async (_, _) => await Safe(action);
         return b;
     }
-    void Setup()
+    void Configure()
     {
         var p = Column();
-        p.Controls.Add(new Label { Text = "Vincular a impressora desta loja", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
-        TextBox Field(string title, bool secret = false)
+        p.Controls.Add(new Label { Text = "Configurar esta loja", Font = new Font(Font, FontStyle.Bold), AutoSize = true });
+        p.Controls.Add(new Label { Text = "Sem painel, servidor central ou token de ativação.", AutoSize = true });
+        TextBox Field(string title, string value = "", bool secret = false)
         {
             p.Controls.Add(new Label { Text = title, AutoSize = true, Margin = new Padding(0, 10, 0, 2) });
-            var f = new TextBox { Width = 540, UseSystemPasswordChar = secret };
+            var f = new TextBox { Width = 540, Text = value, UseSystemPasswordChar = secret, MaxLength = 254 };
             p.Controls.Add(f);
             return f;
         }
-        var server = Field("Servidor HTTPS fornecido pela TI");
-        var printer = Field("IP da impressora");
-        var store = Field("Nome da loja");
-        var token = Field("Código de ativação (usado uma vez)", true);
-        p.Controls.Add(Button("Ativar coletor", async () => { var candidate = new Settings(server.Text.Trim().TrimEnd('/') + "/", printer.Text.Trim(), store.Text.Trim(), Guid.NewGuid(), State.NewSecret(), token.Text.Trim()); using var check = State.Client(candidate, false); using var v = new WebView2(); using var cap = new Capture(v, candidate.Printer); State.Save(State.SettingsPath, candidate); settings = candidate; try { await Activate(candidate); } catch { Pending(); throw; } token.Clear(); Home(); await Collect(); }));
-        p.Controls.Add(status);
-    }
-    async Task Activate(Settings s)
-    {
-        var result = await State.Post(s, "api/collector/activate", new
+        var store = Field("Nome da loja", settings?.Store ?? "");
+        var printer = Field("IP da impressora", settings?.Printer ?? "");
+        var serial = Field("Número de série da Lexmark MX511de", settings?.Serial ?? "");
+        var host = Field("Servidor de e-mail SMTP (não é um servidor nosso)", settings?.SmtpHost ?? "");
+        var port = Field("Porta: 587 (STARTTLS) ou 465 (TLS)", (settings?.SmtpPort ?? 587).ToString());
+        var user = Field("Usuário do e-mail", settings?.SmtpUser ?? "");
+        var password = Field(settings == null ? "Senha de aplicativo do e-mail" : "Senha de aplicativo (vazio mantém a senha salva)", "", true);
+        var from = Field("E-mail remetente", settings?.From ?? "");
+        var recipient = Field("E-mail destinatário", settings?.Recipient ?? "");
+        var day = Field("Dia do envio (1–31; ajustado ao último dia do mês)", (settings?.Day ?? 1).ToString());
+        var hour = Field("Hora do envio, horário de Brasília (0–23)", (settings?.Hour ?? 9).ToString());
+        var enabled = new CheckBox { Text = "Autorizar envio mensal automático para este destinatário", Checked = settings?.Enabled ?? false, AutoSize = true, Margin = new Padding(0, 16, 0, 8) };
+        p.Controls.Add(enabled);
+        p.Controls.Add(Button("Salvar configuração", () =>
         {
-            token = s.Token,
-            installationId = s.InstallationId,
-            secret = s.Secret
-        }, false);
-        settings = s with
-        {
-            CollectorId = result.GetProperty("id").GetGuid(),
-            Token = null
-        };
-        State.Save(State.SettingsPath, settings);
-        State.Log("ACTIVATED");
-    }
-
-    void Pending()
-    {
-        var p = Column();
-        p.Controls.Add(new Label { Text = "Ativação pendente", AutoSize = true });
-        p.Controls.Add(new Label { Text = "Tente recuperar a ativação. Se o token expirou, solicite outro à TI.", AutoSize = true });
-        var token = new TextBox { Width = 500, UseSystemPasswordChar = true, PlaceholderText = "Novo token (somente se necessário)" };
-        p.Controls.Add(token);
-        p.Controls.Add(Button("Retomar ativação", async () => { if (!string.IsNullOrWhiteSpace(token.Text)) { settings = settings! with { Token = token.Text.Trim() }; State.Save(State.SettingsPath, settings); } await Activate(settings!); token.Clear(); Home(); await Collect(); }));
+            if (string.IsNullOrWhiteSpace(store.Text) || string.IsNullOrWhiteSpace(serial.Text))
+                throw new ArgumentException();
+            var s = new Settings(printer.Text.Trim(), store.Text.Trim(), serial.Text.Trim(), SmtpHost: host.Text.Trim(), SmtpPort: int.Parse(port.Text), SmtpUser: user.Text.Trim(), SmtpPassword: password.Text.Length == 0 ? settings?.SmtpPassword ?? "" : password.Text, From: from.Text.Trim(), Recipient: recipient.Text.Trim(), Day: int.Parse(day.Text), Hour: int.Parse(hour.Text), Enabled: enabled.Checked);
+            using var v = new WebView2();
+            using var c = new Capture(v, s.Printer);
+            LocalSchedule.LatestDue(DateTimeOffset.UtcNow, s.Day, s.Hour);
+            if (s.Enabled)
+            {
+                SmtpReportMail.Validate(s);
+                if (MessageBox.Show("Autoriza o envio automático de PDFs para " + s.Recipient + "? Se a data deste mês já passou, o envio ficará pendente para agora.", Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
+                    return Task.CompletedTask;
+            }
+            var j = journal.Load();
+            if (j.Pending != null && settings != null && (s.Printer != settings.Printer || s.Serial != settings.Serial || s.Recipient != settings.Recipient || s.Store != settings.Store))
+            {
+                MessageBox.Show("Existe uma entrega pendente. Resolva-a antes de trocar a impressora, loja ou destinatário.");
+                return Task.CompletedTask;
+            }
+            if (settings != null && s.Serial != settings.Serial)
+                j = j with
+                {
+                    LastCounter = null
+                };
+            journal.Save(j);
+            State.Save(State.SettingsPath, s);
+            settings = s;
+            password.Clear();
+            Home();
+            SetStatus("Configuração salva. " + (s.Enabled ? "Agendamento habilitado." : "Envio desativado; você já pode coletar o PDF."));
+            return Task.CompletedTask;
+        }));
         p.Controls.Add(status);
     }
     void Home()
     {
         var p = Column();
         p.Controls.Add(new Label { Text = "Relatórios da impressora", Font = new Font(Font.FontFamily, 18, FontStyle.Bold), AutoSize = true });
-        p.Controls.Add(new Label { Text = settings!.Store + "\nImpressora: " + settings.Printer + "\nVersão: " + State.Version + " LAB", AutoSize = true, Margin = new Padding(0, 12, 0, 12) });
+        p.Controls.Add(new Label { Text = settings!.Store + "\nImpressora: " + settings.Printer + "\nVersão " + State.Version + " LAB — modo local", AutoSize = true, Margin = new Padding(0, 12, 0, 12) });
         p.Controls.Add(status);
-        p.Controls.Add(Button("Coletar agora", Collect));
-        p.Controls.Add(Button("Abrir último PDF", () => { if (lastPdf != null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(lastPdf) { UseShellExecute = true }); else SetStatus("Nenhum PDF coletado nesta execução."); return Task.CompletedTask; }));
-        p.Controls.Add(Button("Verificar atualização", CheckUpdate));
-        p.Controls.Add(new Label { Text = "A coleta continua na bandeja enquanto este usuário estiver conectado ao Windows.", AutoSize = true, MaximumSize = new Size(540, 0), Margin = new Padding(0, 20, 0, 0) });
+        SetStatus(journal.Load().LastResult);
+        p.Controls.Add(Button("Coletar PDF agora (sem enviar e-mail)", CollectOnly));
+        p.Controls.Add(Button("Abrir pasta de relatórios", () => { string dir = Path.Combine(State.Root, "reports"); Directory.CreateDirectory(dir); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true }); return Task.CompletedTask; }));
+        p.Controls.Add(Button("Verificar agendamento", CheckSchedule));
+        p.Controls.Add(Button("Configurações", () => { Configure(); return Task.CompletedTask; }));
+        p.Controls.Add(Button("Conferir entrega incerta", () => { var j = journal.Load(); if (j.Pending?.Status is not ("UNKNOWN" or "SENDING")) { MessageBox.Show("Não existe entrega incerta."); return Task.CompletedTask; } var answer = MessageBox.Show("Confira a caixa de destino. A mensagem chegou?\nSim: marcar como entregue.\nNão: autorizar nova tentativa (pode duplicar se já foi entregue).\nCancelar: manter bloqueado.", Text, MessageBoxButtons.YesNoCancel); if (answer != DialogResult.Cancel) { delivery.ResolveUnknown(answer == DialogResult.Yes); SetStatus(journal.Load().LastResult); State.Log("DELIVERY_MANUALLY_RESOLVED"); } return Task.CompletedTask; }));
+        p.Controls.Add(Button("Instalar atualização a partir de arquivo", () => Updater.Run(() => { quitting = true; Application.Exit(); })));
+        p.Controls.Add(new Label { Text = "O envio exige PC ligado, usuário conectado e internet. Ao voltar, o app verifica agendamentos atrasados e informa a data real da coleta.", MaximumSize = new Size(540, 0), AutoSize = true, Margin = new Padding(0, 20, 0, 0) });
     }
-    async Task Heartbeat()
+    async Task<Reading> CaptureReport(Settings s)
     {
-        var h = await State.Post(settings!, "api/collector/heartbeat", new
-        {
-            version = State.Version
-        });
-        settings = settings! with
-        {
-            Store = h.GetProperty("store").GetString()!,
-            Model = h.GetProperty("model").GetString()!,
-            Serial = h.GetProperty("serial").GetString()!
-        };
-        State.Save(State.SettingsPath, settings);
-        networkFailures = 0;
-        timer.Interval = 60000 + Random.Shared.Next(10000);
+        SetStatus("Coletando relatório da impressora…");
+        using var view = new WebView2 { Size = new Size(800, 900), Visible = false };
+        Controls.Add(view);
+        _ = view.Handle;
+        using var capture = new Capture(view, s.Printer);
+        await capture.Initialize();
+        var r = await capture.Run(s);
+        lastPdf = r.path;
+        State.Log("LOCAL_PDF_CREATED");
+        return r.reading;
     }
-    async Task Collect()
+    async Task CollectOnly()
     {
-        if (busy || settings?.CollectorId == null)
-            return;
-        busy = true;
-        try
+        if (settings == null)
         {
-            SetStatus("Coletando relatório…");
-            try
-            {
-                await Heartbeat();
-            }
-            catch (UnauthorizedAccessException) { throw; }
-            catch { if (string.IsNullOrEmpty(settings!.Serial)) throw; State.Log("COLLECTING_WITH_CACHED_IDENTITY"); }
-            try
-            {
-                await State.Flush(settings!);
-            }
-            catch (UnauthorizedAccessException) { throw; }
-            catch { State.Log("QUEUE_UPLOAD_DEFERRED"); }
-            using var view = new WebView2 { Size = new Size(800, 900), Visible = false };
-            Controls.Add(view);
-            using var capture = new Capture(view, settings!.Printer);
-            await capture.Initialize();
-            var result = await capture.Run(settings);
-            State.Enqueue(result.reading);
-            lastPdf = result.path;
-            await State.Flush(settings);
-            SetStatus("Coleta enviada: " + result.reading.Counter.ToString("N0") + " lados monocromáticos.");
-            State.Log("COLLECTION_OK");
-            failures = 0;
-            next = DateTime.UtcNow.AddMinutes(60 + Random.Shared.Next(5));
-        }
-        catch (UnauthorizedAccessException) { SetStatus("Cadastro revogado. Procure a TI para reativar."); timer.Stop(); State.Log("REVOKED"); }
-        catch (Exception e) { failures = Math.Min(5, failures + 1); next = DateTime.UtcNow.AddMinutes(Math.Pow(2, failures)); SetStatus("Coleta não concluída. Confira impressora/rede. Tentaremos novamente."); State.Log($"COLLECTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); }
-        finally { busy = false; }
-    }
-    async Task CheckUpdate()
-    {
-        if (settings?.CollectorId == null)
-        {
-            SetStatus("Ative o coletor antes de verificar atualizações.");
+            Configure();
             return;
         }
-        await Updater.Run(settings, () => { quitting = true; Application.Exit(); });
+        var r = await CaptureReport(settings);
+        SetStatus("PDF salvo. Contador: " + r.Counter.ToString("N0") + ". Nenhum e-mail enviado.");
+    }
+    async Task CheckSchedule()
+    {
+        if (settings == null)
+            return;
+        if (!settings.Enabled)
+        {
+            SetStatus("Envio automático desativado. Configure o e-mail quando desejar.");
+            return;
+        }
+        await delivery.Tick(settings);
+        SetStatus(journal.Load().LastResult);
     }
 }

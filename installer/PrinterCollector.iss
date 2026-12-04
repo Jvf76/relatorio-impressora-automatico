@@ -1,5 +1,5 @@
 #ifndef Version
-#define Version "0.1.0"
+#define Version "0.2.0"
 #endif
 #ifndef Payload
 #error Payload must point to the published win-x64 directory
@@ -43,7 +43,7 @@ function InitializeUninstall(): Boolean;
 var Code: Integer;
 begin
   Result := False;
-  if MsgBox('Saia do coletor pelo ícone próximo ao relógio. A desinstalação revogará o cadastro e removerá os relatórios locais. Continuar?', mbConfirmation, MB_YESNO) <> IDYES then Exit;
+  if MsgBox('Saia do coletor pelo ícone próximo ao relógio. A desinstalação removerá a configuração do e-mail e os relatórios locais. Continuar?', mbConfirmation, MB_YESNO) <> IDYES then Exit;
   if not Exec(ExpandConstant('{app}\RelatorioImpressoras.exe'), '--remove-data', '', SW_HIDE, ewWaitUntilTerminated, Code) then Exit;
   Result := Code = 0;
 end;

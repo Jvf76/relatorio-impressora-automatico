@@ -1,3 +1,5 @@
+> Histórico da arquitetura centralizada 0.1. O fluxo atual é [modo local 0.2](modo-local.md).
+
 # Escopo acordado
 
 Este documento registra o escopo. O estado implementado e as limitações do LAB

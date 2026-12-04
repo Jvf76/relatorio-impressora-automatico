@@ -1,26 +1,16 @@
-# Prova de laboratório
+# Teste do modo local 0.2 — uma etapa por vez
 
-Executar uma etapa por vez; parar na primeira divergência.
+1. Copie o instalador 0.2 e confira o SHA-256. Preserve o pacote 0.1.
+2. Execute o assistente no Windows autorizado, sem instalar em outras lojas.
+3. Abra o aplicativo: não deve pedir servidor HTTPS nem token.
+4. Configure loja, IP e série da Lexmark. Deixe envio de e-mail desativado.
+5. Use Coletar PDF agora e confira o contador com a mesma seção da impressora.
+6. Confira que o PDF possui identificação, hora real e cabe em uma página.
+7. Feche a janela e confira bandeja. Reinicie, entre no mesmo usuário e confira retorno.
+8. Só depois configure SMTP e habilite envio ao destinatário de teste autorizado.
+9. Verifique aceitação pelo SMTP e recebimento do PDF; nova verificação não deve duplicar.
+10. Teste indisponibilidade, atraso após PC desligado e entrega incerta, sem usar clientes reais.
+11. Atualização, preservação da configuração e desinstalação exigem prova separada.
 
-1. TI prepara HTTPS, conta administrativa e banco deste projeto separado.
-2. No painel, cadastrar loja, modelo exato Lexmark MX511de e série; manter envio desativado.
-3. Copiar instalador LAB, conferir SHA-256 fornecido e espaço livre (reserve 3 GB).
-4. Instalar pelo assistente no usuário Windows da loja. Não executar na empresa sem autorização.
-5. Gerar token no painel e ativar com servidor HTTPS e IP da impressora local.
-6. Coletar agora. Conferir PDF contra a seção “Lados monocromáticos impressos → Total”
-   no painel da mesma impressora, no mesmo intervalo sem impressão intermediária.
-7. Confirmar identidade, hora e contador no painel central; baixar o PDF e conferir uma página.
-8. Fechar janela: deve permanecer na bandeja. Reiniciar/entrar no Windows e confirmar
-   retorno sem novo token. Sem login Windows, não esperar coleta nesta versão.
-9. Simular indisponibilidade do servidor: nenhuma credencial deve ser apagada; leitura
-   com identidade já conhecida fica na fila. Restaurar rede e verificar ausência de duplicação.
-10. Somente após validar o documento, definir SMTP/destinatário/dia com a TI e fazer envio autorizado.
-11. Prova de atualização requer dois pacotes assinados pelo mesmo editor fixado: rejeitar
-    hash incorreto, pacote sem assinatura, editor diferente e versão antiga; aceitar versão
-    nova preservando cadastro e fila. O LAB inicial sem pin deve informar indisponibilidade.
-12. Sair pela bandeja e desinstalar: confirmar revogação e remoção do app/autorun/dados
-    locais. Sem rede, a remoção deve parar preservando cadastro para nova tentativa.
-
-Logs locais: `%LOCALAPPDATA%\UaiRelatorios\events.log` (códigos sem segredos).
-Servidor: `docker compose logs --tail=100 backend`.
-Não enviar `settings.bin`, arquivos da fila, tokens, cookies ou segredos de SMTP.
+Pare na primeira falha. Logs: `%LOCALAPPDATA%\UaiRelatorios\events.log`.
+Não compartilhe `standalone-settings.bin`, `monthly.bin` nem senhas.

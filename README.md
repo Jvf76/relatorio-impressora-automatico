@@ -1,144 +1,102 @@
-# Uai Relatórios de Impressoras
+# Uai Relatórios de Impressoras — modo local
 
-Coletor Windows e painel web independentes do Uai Suporte. Um computador por loja
-consulta a impressora local e envia um PDF ao servidor por HTTPS. O servidor faz
-o envio mensal por e-mail. Não é necessário publicar a impressora na internet.
+Aplicativo Windows independente do Uai Suporte. **Não precisa de painel web,
+servidor central, domínio HTTPS ou token de ativação.**
 
-A versão LAB implementa a coleta da seção **Lados monocromáticos impressos →
-Total** da Lexmark MX511de. A navegação no firmware real ainda precisa de teste.
-Os adaptadores Ricoh e Brother ainda não estão implementados.
+Um PC da loja consulta a impressora, guarda um PDF e envia o relatório mensal
+usando a conta de e-mail configurada. O provedor de e-mail continua necessário;
+SMTP não é um servidor próprio a implantar.
 
-## Servidor
+## Instalar e configurar
 
-Requisitos: Docker com Compose, certificado TLS válido para o endereço escolhido,
-uma senha administrativa forte e uma senha exclusiva do banco.
+1. Instale `UaiRelatorios-Setup-0.2.0-Lab.exe` no usuário Windows que utiliza o PC.
+2. Abra Uai Relatórios e informe loja, IP local da impressora e número de série.
+3. Sem configurar e-mail, já é possível salvar e usar **Coletar PDF agora**.
+4. Confira o PDF em **Abrir pasta de relatórios**, comparando com a impressora.
+5. Para envio mensal, configure host SMTP do provedor, porta 587 (STARTTLS) ou
+   465 (TLS), usuário, senha de aplicativo, remetente e destinatário.
+6. Escolha dia (1–31) e hora de Brasília. Em meses curtos, o último dia é usado.
+7. Marque **Autorizar envio mensal automático** e confirme o destinatário.
+
+O envio fica **desativado por padrão**. O aplicativo não pede senha de e-mail para
+apenas coletar PDF. Use uma conta apropriada para esse envio; provedores que
+exigem exclusivamente OAuth sem SMTP autenticado por senha de aplicativo ainda
+não são suportados. Não envie credenciais pelo GitHub ou por esta conversa.
+
+O primeiro adaptador é Lexmark MX511de: seção **Lados monocromáticos impressos →
+Total**. O firmware real ainda precisa ser validado. Ricoh e Brother permanecem
+pendentes; não são substituídos silenciosamente por um contador genérico.
+
+## Funcionamento diário
+
+- Inicia ao entrar na conta do Windows e fica perto do relógio.
+- Fechar a janela mantém o aplicativo na bandeja; **Sair** pausa coleta e envio.
+- Precisa de PC ligado, usuário conectado e impressora acessível para coletar.
+- Envio também exige internet e acesso ao provedor SMTP.
+- Se o horário passar com o PC desligado, verifica o atraso na próxima abertura.
+- A coleta é atual, com horário real. Nunca apresenta contador atual como leitura
+  histórica do fechamento de um mês passado.
+- Meses perdidos são agrupados em uma pendência com indicação de atraso.
+- Falha antes da transmissão é tentada novamente com intervalos crescentes.
+- Entrega incerta fica bloqueada até **Conferir entrega incerta**; consulte o
+  destinatário antes de autorizar reenvio para evitar duplicação.
+
+## Arquivos locais e remoção
+
+Em `%LOCALAPPDATA%\UaiRelatorios`:
+
+- `standalone-settings.bin`: configuração protegida com DPAPI do usuário Windows.
+- `monthly.bin`: estado mensal e, quando necessário, um PDF pendente, também protegido.
+- `reports`: até dez PDFs recentes para conferência.
+- `events.log`: códigos de diagnóstico, sem senha, mensagem SMTP ou token.
+
+Não copie arquivos `.bin` para outro PC: a proteção é vinculada ao Windows/usuário.
+Saia pela bandeja antes de desinstalar. A desinstalação remove configuração e
+relatórios locais, sem depender de rede. Atualizações preservam esses dados.
+
+## Atualizar o aplicativo
+
+Use **Instalar atualização a partir de arquivo** para escolher um pacote recebido
+pela TI, pendrive ou pasta compartilhada. O app valida assinatura Authenticode,
+editor fixado na compilação, identidade do produto e versão mais recente antes
+de executá-lo. Exibe o SHA-256 do arquivo verificado.
+
+**O LAB ainda não possui editor de atualização configurado e bloqueia essa ação.**
+A TI precisa definir o certificado, compilar com `UPDATE_PUBLISHER_SHA256`, assinar
+o próximo instalador e validar o fluxo em Windows. Não existe bypass de assinatura.
+Também é possível testar uma atualização LAB manualmente pelo assistente, sem
+primeiro desinstalar; a preservação real ainda precisa de teste Windows.
+
+## Desenvolvimento e testes
+
+Requisitos: .NET SDK 10. Não é necessário Java, PostgreSQL ou Node para executar
+ou compilar o aplicativo local.
 
 ```sh
-cp .env.example .env
-mkdir -p .local/tls
+dotnet restore collector/PrinterCollector
+dotnet build collector/PrinterCollector -c Release
+dotnet run --project collector/PolicyTests
+node --test tests/*.test.cjs # testes opcionais do extrator JavaScript
 ```
 
-Preencha `.env`. Para gerar `ADMIN_PASSWORD_HASH`, com Java 21 e Maven no PATH:
-
-```sh
-scripts/password-hash.sh
-```
-
-O comando solicita a senha sem exibi-la e retorna somente o hash bcrypt. Coloque
-o hash **entre aspas simples** em `.env`, preservando os caracteres `$`.
-Nunca versionar esse arquivo. Mantenha `MAIL_ENABLED=false` durante a prova.
-
-Coloque o certificado e a chave TLS em `.local/tls/server.crt` e
-`.local/tls/server.key`, respectivamente. A chave deve ser legível somente pelo
-responsável pela implantação. Certificados de laboratório precisam de CA
-confiável nos computadores, sem ignorar validação TLS.
-
-```sh
-docker compose up -d --build
-docker compose logs --tail=100 backend
-docker compose stop
-docker compose start
-```
-
-Por padrão, o painel fica em HTTPS na **porta 8444 somente em localhost**. Antes
-de habilitar acesso das lojas, configure DNS/certificado, `LAB_BIND_IP` e firewall
-para a origem autorizada. Não interfere nas portas 80/443 do Uai Suporte.
-PostgreSQL e API não publicam portas no host.
-
-Entre com `ADMIN_LOGIN` e a senha correspondente ao hash. Cadastre loja, modelo e
-série; gere uma ativação e utilize-a no coletor. E-mail, dia, hora (Brasília) e
-idade máxima da leitura são configurados por loja.
-
-Para envio real, configure SMTP com STARTTLS e certificado válido em `.env` e só
-então habilite `MAIL_ENABLED=true` e o agendamento da loja. O servidor não envia
-leitura ausente, antiga ou com alerta de contador decrescente. Consulte **Envios**.
-Uma entrega `UNKNOWN` exige conferir o destino antes de solicitar reenvio.
-
-## Desenvolvimento
-
-Java 21, Maven, Node 24, PostgreSQL 16 e .NET SDK 10 para o coletor.
-
-```sh
-# Banco próprio de desenvolvimento, nunca o banco do Uai Suporte.
-export DATABASE_URL='jdbc:postgresql://127.0.0.1:5434/printers'
-export POSTGRES_USER=printers
-# Defina POSTGRES_PASSWORD e ADMIN_PASSWORD_HASH no ambiente local seguro.
-export COOKIE_SECURE=false # somente desenvolvimento local HTTP
-mvn -f backend/pom.xml spring-boot:run
-```
-
-Em outro terminal:
-
-```sh
-npm ci --prefix frontend
-npm run dev --prefix frontend
-```
-
-Abra `http://localhost:5173`. O Vite encaminha `/api` para `127.0.0.1:8081`.
-Não exponha o servidor de desenvolvimento à internet.
-
-## Aplicativo Windows
-
-Instale o pacote LAB no usuário que utilizará o computador da loja. O instalador
-inclui .NET e WebView2 privado. Na primeira abertura informe servidor HTTPS, IP
-local da impressora, loja e token temporário fornecido pelo painel. O coletor
-protege o cadastro com DPAPI do usuário Windows e o reutiliza nas próximas aberturas.
-
-O aplicativo inicia **ao entrar na conta do Windows**, fica na bandeja e coleta
-aproximadamente a cada hora. Nesta versão ele **não é serviço Windows**: com o PC
-desligado ou sem usuário conectado não há coleta. O servidor usa a última leitura
-válida e aguarda uma nova se ela estiver antiga demais.
-
-Use **Coletar agora** para a prova e **Abrir último PDF** para conferir o contador.
-Para desinstalar, saia pela bandeja e use Aplicativos Instalados. A remoção exige
-comunicação com o servidor para revogar o cadastro; falhas preservam os dados para
-nova tentativa. Atualizar por cima mantém o cadastro.
-
-### Compilar o instalador
+Para publicar Windows x64 autocontido:
 
 ```sh
 dotnet publish collector/PrinterCollector -c Release -r win-x64 --self-contained true -o artifacts/app
 ```
 
-Para incluir WebView2 e gerar Inno Setup no Linux:
+Para gerar o instalador completo com WebView2 privado pelo Inno Setup no Linux:
 
 ```sh
-export WEBVIEW_DIR='/caminho/para/runtime-oficial-extraido'
-export WEBVIEW_CAB='/caminho/para/runtime-oficial.cab'
+export WEBVIEW_DIR='/caminho/runtime-oficial-extraido'
+export WEBVIEW_CAB='/caminho/runtime-oficial.cab'
 export ISCC='/caminho/InnoSetup/ISCC.exe'
 export WINEPREFIX='/caminho/prefixo-wine'
 scripts/build-windows.sh
 ```
 
-A origem e os hashes do runtime estão em `deployment/webview2-provenance.json`.
-O script verifica a integridade. O pacote LAB não é assinado como produto final.
+O instalador inclui .NET, WebView2 e licenças, sem senhas ou conta SMTP embutida.
+A origem/hash do runtime estão em `deployment/webview2-provenance.json`.
 
-## Atualização pelo aplicativo
-
-O botão **Verificar atualização** consulta a versão publicada no painel,
-verifica HTTPS, tamanho, SHA-256, Authenticode válido e certificado do editor
-fixado na compilação. Não aceita downgrade pelo atualizador.
-
-Antes de habilitar, a TI precisa definir o certificado de assinatura e compilar
-com `UPDATE_PUBLISHER_SHA256` (SHA-256 do certificado DER). Assine os instaladores,
-valide em Windows e publique versão, URL HTTPS, tamanho e hash no painel.
-**Sem esse certificado, o LAB bloqueia a atualização.** Não há fallback sem assinatura.
-A atualização usa o mesmo assistente e preserva `settings.bin`; o usuário não
-precisa baixar e reinstalar o coletor manualmente.
-
-## Testes
-
-```sh
-scripts/test-backend.sh # PostgreSQL temporário, porta local 55439; Java/Maven necessários
-npm test --prefix frontend
-npm run build --prefix frontend
-dotnet run --project collector/PolicyTests
-dotnet build collector/PrinterCollector -c Release
-cd frontend
-npx playwright install chromium
-npx playwright test
-```
-
-O teste de backend recusa banco que não seja `printers_test`. Ele cria e remove
-seu próprio cluster temporário. Consulte [arquitetura e limites](docs/implementacao.md)
-e [roteiro de laboratório](docs/teste-laboratorio.md).
+O código antigo de servidor/painel foi preservado como histórico, mas não integra
+nem é necessário no fluxo local. Consulte [limitações e arquitetura atual](docs/modo-local.md).
