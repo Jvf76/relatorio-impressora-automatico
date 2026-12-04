@@ -52,6 +52,9 @@ try{
  await page.getByRole('link',{name:'Baixar PDF consolidado'}).waitFor();
  bounds=await dialog.boundingBox();assert(bounds.x>=0&&bounds.width<=375&&bounds.y>=0);
  await page.getByRole('button',{name:'Fechar coleta',exact:true}).click();
+ await page.route('**/api/stores*',route=>route.fulfill({contentType:'application/json',body:JSON.stringify([{id:'linked-store',name:'Loja vinculada',printer_model:'Lexmark MX511de',printer_serial:'TEST',enabled:false,send_day:1,send_hour:9,send_minute:0,last_seen:new Date().toISOString(),counter:null,collected_at:null,revoked:false}])}));
+ await page.reload();await page.getByText('Gerenciar',{exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Coletor já vinculado'}).isDisabled(),true);
  assert.deepEqual(errors,[]);
  console.log('Browser UI passed: request, minutes form, 50-row view button, immediate loading, visible dialog, API failure, Escape, mobile, PDF link and disabled SMTP; mocked API only.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

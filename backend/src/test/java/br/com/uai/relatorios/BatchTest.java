@@ -241,4 +241,13 @@ class BatchTest {
       assertEquals(1,(a.get().isEmpty()?0:1)+(b.get().isEmpty()?0:1));
     }
   }
+  @Test
+  void claimWireContract() throws Exception {
+    setup(); batch();
+    var response=http.perform(post("/api/collector/tasks/claim").header("Authorization",auth)).andExpect(status().isOk()).andReturn();
+    var tree=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString());
+    System.out.println("CLAIM_WIRE deadline_type="+tree.get("deadline").getNodeType()+" id_type="+tree.get("id").getNodeType());
+    assertTrue(tree.get("deadline").isTextual(),"The Windows client expects an ISO timestamp string");
+    java.time.OffsetDateTime.parse(tree.get("deadline").asText());
+  }
 }

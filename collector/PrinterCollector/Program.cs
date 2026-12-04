@@ -82,7 +82,7 @@ sealed class MainForm : Form
             retry = DateTimeOffset.UtcNow.AddSeconds(Central.Configured ? 30 : 60);
         }
         catch (CaptureFailure e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"CAPTURE_FAILED code={e.Code}"); SetStatus(e.Message + " [" + e.Code + "]"); }
-        catch (Exception e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"LOCAL_ACTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); SetStatus("Não foi possível concluir. Confira impressora, configuração do e-mail e logs. " + (settings?.Enabled == true ? "Nova verificação agendada." : "Nenhum envio automático está habilitado.")); }
+        catch (Exception e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"LOCAL_ACTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); SetStatus(Central.Configured ? "Não foi possível atualizar a conexão com o painel. O vínculo foi preservado; consulte os logs com a TI." : "Não foi possível concluir o vínculo. Confira IP da impressora, autorização e logs."); }
         finally { busy = false; }
     }
     FlowLayoutPanel Column()
@@ -111,6 +111,7 @@ sealed class MainForm : Form
     }
     void ConfigureCentral()
     {
+        if (Central.Configured && !Central.NeedsEnrollment) { CentralHome(); SetStatus("Este computador já está ativado. Use Verificar conexão; não precisa de outro código."); return; }
         var p = Column();
         p.Controls.Add(new Label { Text = "Vincular esta loja", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
         p.Controls.Add(new Label { Text = "A TI cadastra a loja no painel e gera uma autorização de uso único. O endereço do servidor já está configurado.", AutoSize = true, MaximumSize = new Size(540, 0) });
@@ -125,7 +126,7 @@ sealed class MainForm : Form
             using var view = new WebView2();
             using var capture = new Capture(view, ip.Text.Trim());
             if (token.Text.Trim().Length < 20)
-                throw new ArgumentException();
+                throw new CaptureFailure("ACTIVATION_INPUT_INVALID", "Informe a autorização completa gerada pela TI no painel.");
             if (Central.Configured)
                 Central.ReplacePendingToken(ip.Text.Trim(), token.Text.Trim());
             else
@@ -236,7 +237,17 @@ sealed class MainForm : Form
     {
         if (Central.Configured)
         {
-            await central.Tick(CaptureReport, SetStatus);
+            bool enrolling = Central.NeedsEnrollment;
+            try { await central.Tick(CaptureReport, SetStatus); }
+            finally
+            {
+                if (enrolling && !Central.NeedsEnrollment)
+                {
+                    string current = status.Text;
+                    CentralHome();
+                    SetStatus(current);
+                }
+            }
             return;
         }
         SetStatus("Vincule esta loja ao painel para habilitar as coletas. Nenhum e-mail local será enviado.");

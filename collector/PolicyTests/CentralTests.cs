@@ -33,6 +33,9 @@ static class CentralTests {
    try{await c.Tick(Capture,_=>{});throw new Exception("Expected lost response");}catch(HttpRequestException){}
    var active=State.Load<CentralConfig>(Central.ConfigPath);
    if(active.Token!=null||active.Secret!=before.Secret||active.CollectorId!=transport.CollectorId)throw new Exception("Activation persistence");
+   try { Central.ReplacePendingToken("192.168.30.200",new string('b',43)); throw new Exception("Active identity must not change"); }
+   catch(CaptureFailure e) { if(e.Code!="ALREADY_ACTIVATED")throw; }
+   if(State.Load<CentralConfig>(Central.ConfigPath)!=active)throw new Exception("Relink changed credential");
    await c.Tick(Capture,_=>{});
    if(transport.Captures!=1||transport.Results!=2||transport.Activations!=1)throw new Exception("Must retry same report without recapture or reactivation");
    transport.Unavailable=true;try{await c.Tick(Capture,_=>{});throw new Exception("Expected unavailable");}catch(HttpRequestException){}

@@ -35,7 +35,7 @@ async function api(path: string, method = "GET", data?: unknown) {
   });
   if (!r.ok) {
     const code=await r.clone().json().then(b=>b.code).catch(()=>null);
-    const messages:Record<string,string>={MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
+    const messages:Record<string,string>={REVOKE_EXISTING_COLLECTOR_FIRST:'Esta loja já possui um coletor ativado. Não é necessário gerar outro código. Use Verificar conexão no aplicativo; não revogue para corrigir uma falha de coleta.',MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
     if(messages[code]) throw Error(messages[code]);
     throw Error(
       r.status === 401
@@ -81,6 +81,9 @@ function App() {
   useEffect(() => {
     if (user) void task(load);
   }, [user, page]);
+  useEffect(() => {
+    if (error) { const element=document.getElementById('panel-error'); element?.focus(); element?.scrollIntoView({block:'center'}); }
+  }, [error]);
   if (!user)
     return (
       <main className="login">
@@ -175,7 +178,7 @@ function App() {
           </button>
         </div>
         {error && (
-          <p className="error" role="alert">
+          <p id="panel-error" tabIndex={-1} className="error" role="alert">
             {error}
           </p>
         )}
@@ -303,6 +306,8 @@ function App() {
                               Relatórios
                             </button>
                             <button
+                              disabled={busy || s.revoked === false}
+                              title={s.revoked === false ? "Este coletor já foi ativado; não precisa de outro código." : "Gerar autorização de uso único"}
                               onClick={() =>
                                 void task(async () => {
                                   const a = await api(
@@ -313,7 +318,7 @@ function App() {
                                 })
                               }
                             >
-                              Gerar ativação
+                              {s.revoked === false ? "Coletor já vinculado" : "Gerar ativação"}
                             </button>
                             <button
                               onClick={() => {

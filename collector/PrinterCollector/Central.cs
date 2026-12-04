@@ -20,7 +20,7 @@ sealed class Central : IDisposable
     public static void Prepare(string printer, string token)
     {
         if (Configured)
-            throw new InvalidOperationException("O vínculo existente deve ser recuperado, não substituído.");
+            throw new CaptureFailure("ENROLLMENT_EXISTS", "Este computador já possui vínculo ou ativação pendente. Use Verificar conexão.");
         var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         State.Save(ConfigPath, new CentralConfig(printer, Guid.NewGuid(), secret, token));
     }
@@ -50,19 +50,27 @@ sealed class Central : IDisposable
     {
         var c = State.Load<CentralConfig>(ConfigPath);
         if (c.CollectorId != null)
-            throw new InvalidOperationException();
+            throw new CaptureFailure("ALREADY_ACTIVATED", "Este computador já está ativado. Não precisa de outro código; use Verificar conexão.");
         State.Save(ConfigPath, c with
         {
             Printer = printer,
             Token = token
         });
     }
+    string stage = "IDLE";
     public async Task Tick(Func<Settings, Task<Reading>> capture, Action<string> status)
     {
+        try { await RunTick(capture, status); }
+        catch (Exception e) { State.Log($"CENTRAL_STEP_FAILED stage={stage} type={e.GetType().Name} code=0x{e.HResult:X8}"); throw; }
+    }
+    async Task RunTick(Func<Settings, Task<Reading>> capture, Action<string> status)
+    {
+        stage = "LOAD_CONFIGURATION";
         var c = State.Load<CentralConfig>(ConfigPath);
         if (c.CollectorId == null)
         {
             status("Vinculando esta loja ao servidor…");
+            stage = "ACTIVATE";
             var enrollment = await Post("collector/activate", new
             {
                 token = c.Token,
@@ -78,13 +86,17 @@ sealed class Central : IDisposable
             State.Log("CENTRAL_ACTIVATED");
         }
         var auth = c.CollectorId + ":" + c.Secret;
+        stage = "HEARTBEAT";
         var heartbeat = await Post("collector/heartbeat", new
         {
             version = State.Version
         }, auth);
+        stage = "HEARTBEAT_RESPONSE";
+        State.Log("CENTRAL_HEARTBEAT_OK");
         string store = heartbeat.GetProperty("store").GetString()!, model = heartbeat.GetProperty("model").GetString()!, serial = heartbeat.GetProperty("serial").GetString()!;
         if (File.Exists(PendingPath))
         {
+            stage = "LOAD_PENDING_RESULT";
             var pending = State.Load<CentralPending>(PendingPath);
             if (pending.Deadline <= DateTimeOffset.UtcNow)
             {
@@ -98,14 +110,17 @@ sealed class Central : IDisposable
                 return;
             }
         }
+        stage = "CLAIM_TASK";
         var task = await Post("collector/tasks/claim", new
         {
         }, auth);
+        stage = "CLAIM_RESPONSE";
         if (!task.TryGetProperty("id", out var id))
         {
             status(store + " — online, aguardando coleta pelo painel.");
             return;
         }
+        stage = "TASK_DEADLINE";
         var deadline = task.GetProperty("deadline").GetDateTimeOffset();
         Reading? reading = null;
         string? error = null;
@@ -124,6 +139,7 @@ sealed class Central : IDisposable
     }
     async Task Submit(CentralPending p, string auth)
     {
+        stage = "SUBMIT_RESULT";
         await Post("collector/tasks/" + p.TaskId + "/result", new
         {
             report = p.Report,
