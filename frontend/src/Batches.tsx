@@ -1,21 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 type Task = {id:string;store_name:string;model:string;serial:string;status:string;error_code:string|null;counter:number|null;collected_at:string|null;warning:string|null};
 type Batch = {id:string;created_at:string;deadline:string;status:string;recipient:string|null;sent_at:string|null;tasks?:Task[]};
 const labels:Record<string,string>={COLLECTING:'Coletando',WAITING:'Aguardando coletor',DONE:'Concluída',FAILED:'Falha na coleta',UNAVAILABLE:'Sem coletor ativo',UNSUPPORTED:'Modelo ainda não validado',EXPIRED:'Sem resposta no prazo',READY:'Pronto para conferir',QUEUED:'Envio na fila',SENDING:'Enviando',SENT:'Enviado',UNKNOWN:'Entrega incerta — confira o destinatário'};
 export function Batches({api}:{api:(path:string,method?:string,data?:unknown)=>Promise<any>}) {
  const [items,setItems]=useState<Batch[]>([]),[selected,setSelected]=useState<Batch|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[recipient,setRecipient]=useState(''),[confirmed,setConfirmed]=useState(false);
+ const [detailId,setDetailId]=useState<string|null>(null),[loadError,setLoadError]=useState('');
+ const dialog=useRef<HTMLDialogElement>(null);
+ function openDetail(id:string){setSelected(null);setError('');setLoadError('');setConfirmed(false);setRecipient('');setDetailId(id);}
+ function closeDetail(){dialog.current?.close();setDetailId(null);setSelected(null);}
+ useEffect(()=>{if(detailId)dialog.current?.showModal();},[detailId]);
  async function refresh(id?:string){setItems(await api('batches'));if(id)setSelected(await api('batches/'+id));}
- useEffect(()=>{let live=true;const poll=async()=>{try{const list=await api('batches');const detail=selected?await api('batches/'+selected.id):null;if(live){setItems(list);if(detail)setSelected(detail);}}catch{if(live)setError('Não foi possível atualizar as coletas. Confira a conexão.');}};void poll();const timer=setInterval(()=>void poll(),5000);return()=>{live=false;clearInterval(timer);};},[selected?.id]);
+ useEffect(()=>{
+  let live=true,inFlight=false;
+  const poll=async()=>{
+   if(inFlight)return;inFlight=true;
+   try{
+    const [list,detail]=await Promise.all([api('batches'),detailId?api('batches/'+detailId):Promise.resolve(null)]);
+    if(live){setItems(list);if(detail)setSelected(detail);setLoadError('');}
+   }catch{if(live)setLoadError('Não foi possível carregar a coleta. Confira a conexão; uma nova tentativa será feita em alguns segundos.');}
+   finally{inFlight=false;}
+  };
+  void poll();const timer=setInterval(()=>void poll(),5000);
+  return()=>{live=false;clearInterval(timer);};
+ },[detailId]);
  async function action(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <section aria-label="Coletas consolidadas">
   <h2>Coletas e PDF consolidado</h2>
   <p>A coleta aguarda até 5 minutos. PCs desligados ou sem coletor aparecem sem leitura; nenhum contador antigo é substituído por uma leitura atual.</p>
-  <button disabled={busy||items.some(b=>b.status==='COLLECTING')} onClick={()=>void action(async()=>{const b=await api('batches','POST');setSelected(await api('batches/'+b.id));await refresh();})}>Coletar todas as lojas agora</button>
-  {error&&<p role="alert" className="error">{error}</p>}
-  {items.length===0?<p>Nenhuma coleta solicitada.</p>:<div className="table"><table><thead><tr><th>Solicitação</th><th>Estado</th><th>Destinatário</th><th>Ação</th></tr></thead><tbody>{items.map(b=><tr key={b.id}><td>{new Date(b.created_at).toLocaleString('pt-BR')}</td><td>{labels[b.status]||b.status}</td><td>{b.recipient||'Não enviado'}</td><td><button disabled={busy} onClick={()=>void action(async()=>{setSelected(await api('batches/'+b.id));setConfirmed(false);})}>Ver coleta</button></td></tr>)}</tbody></table></div>}
-  {selected&&<article><h3>Resultado por loja</h3><p>{labels[selected.status]} · Prazo: {new Date(selected.deadline).toLocaleString('pt-BR')}</p><div className="table"><table><thead><tr><th>Loja</th><th>Impressora</th><th>Estado</th><th>Contador</th><th>Coletado em</th></tr></thead><tbody>{selected.tasks?.map(t=><tr key={t.id}><td>{t.store_name}</td><td>{t.model}<br/>{t.serial}</td><td>{labels[t.status]}{t.warning?' — conferir contador':''}</td><td>{t.counter==null?'—':t.counter.toLocaleString('pt-BR')}</td><td>{t.collected_at?new Date(t.collected_at).toLocaleString('pt-BR'):'Sem leitura'}</td></tr>)}</tbody></table></div>
+  <button disabled={busy||items.some(b=>b.status==='COLLECTING')} onClick={()=>void action(async()=>{const b=await api('batches','POST');openDetail(b.id);await refresh();})}>Coletar todas as lojas agora</button>
+  {!detailId&&(error||loadError)&&<p role="alert" className="error">{error||loadError}</p>}
+  {items.length===0?<p>Nenhuma coleta solicitada.</p>:<div className="table"><table><thead><tr><th>Solicitação</th><th>Estado</th><th>Destinatário</th><th>Ação</th></tr></thead><tbody>{items.map(b=><tr key={b.id}><td>{new Date(b.created_at).toLocaleString('pt-BR')}</td><td>{labels[b.status]||b.status}</td><td>{b.recipient||'Não enviado'}</td><td><button disabled={busy} onClick={()=>openDetail(b.id)}>Ver coleta</button></td></tr>)}</tbody></table></div>}
+  {detailId&&<dialog ref={dialog} className="batch-dialog" aria-labelledby="batch-detail-title" onCancel={e=>{e.preventDefault();closeDetail();}}>
+   <div className="batch-dialog-header"><h3 id="batch-detail-title">Resultado por loja</h3><button type="button" autoFocus onClick={closeDetail}>Fechar coleta</button></div>
+   {(error||loadError)&&<p role="alert" className="error">{error||loadError}</p>}
+   {!selected&&!loadError&&<p role="status">Carregando coleta…</p>}
+   {selected&&<article><p>{labels[selected.status]} · Prazo: {new Date(selected.deadline).toLocaleString('pt-BR')}</p><div className="table"><table><thead><tr><th>Loja</th><th>Impressora</th><th>Estado</th><th>Contador</th><th>Coletado em</th></tr></thead><tbody>{selected.tasks?.map(t=><tr key={t.id}><td>{t.store_name}</td><td>{t.model}<br/>{t.serial}</td><td>{labels[t.status]}{t.warning?' — conferir contador':''}</td><td>{t.counter==null?'—':t.counter.toLocaleString('pt-BR')}</td><td>{t.collected_at?new Date(t.collected_at).toLocaleString('pt-BR'):'Sem leitura'}</td></tr>)}</tbody></table></div>
    {selected.status!=='COLLECTING'&&<p><a href={'/api/batches/'+selected.id+'/pdf'}>Baixar PDF consolidado</a></p>}
    {selected.status==='READY'&&<form onSubmit={e=>{e.preventDefault();if(!confirm('Enviar um único PDF para '+recipient+'?'))return;void action(async()=>{await api('batches/'+selected.id+'/send','POST',{recipient,confirmIncomplete:confirmed});await refresh(selected.id);});}}><label>E-mail destinatário<input type="email" required maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Autorizo enviar mesmo com lojas sem leitura ou alertas, identificados no PDF.</label><button disabled={busy}>Enviar PDF por e-mail</button><p>O SMTP precisa estar configurado pela TI no servidor. O aplicativo das lojas não envia este e-mail.</p></form>}
-  </article>}
+  </article>}</dialog>}
  </section>;
 }

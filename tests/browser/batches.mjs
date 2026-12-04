@@ -5,14 +5,14 @@ const server=createServer(async(req,res)=>{try{const name=req.url==='/'?'index.h
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});
 try{
- const page=await browser.newPage();let created=false;let savedStore=null;let sends=0;const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage();let created=false;let failDetail=false;let savedStore=null;let sends=0;const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const batch={id:'test-batch',created_at:new Date().toISOString(),deadline:new Date(Date.now()+300000).toISOString(),status:'READY',recipient:null,sent_at:null};
  await page.route('**/api/**',async route=>{const p=new URL(route.request().url()).pathname;let data={};let status=200;
  if(p==='/api/me')data={name:'test'};
  else if(p==='/api/csrf')data={token:'synthetic',header:'X-CSRF-TOKEN'};
  else if(p==='/api/stores'){if(route.request().method()==='POST'){savedStore=route.request().postDataJSON();data={id:'test-store'};}else data=[];}
- else if(p==='/api/batches') {if(route.request().method()==='POST'){created=true;data={id:batch.id};}else data=created?[batch]:[];}
- else if(p==='/api/batches/test-batch')data={...batch,tasks:[{id:'task',store_name:'Loja sintética',model:'Lexmark MX511de',serial:'TEST',status:'DONE',counter:123,collected_at:batch.created_at}]};
+ else if(p==='/api/batches') {if(route.request().method()==='POST'){created=true;data={id:batch.id};}else data=created?[batch,...Array.from({length:49},(_,i)=>({...batch,id:"other-"+i}))]:[];}
+ else if(p==='/api/batches/test-batch'){await new Promise(r=>setTimeout(r,250));if(failDetail){status=500;data={};}else data={...batch,tasks:[{id:'task',store_name:'Loja sintética',model:'Lexmark MX511de',serial:'TEST',status:'DONE',counter:123,collected_at:batch.created_at}]};}
  else if(p.endsWith('/send')){sends++;status=400;data={code:'MAIL_DISABLED'};}
  await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  });
@@ -32,6 +32,26 @@ try{
  await page.getByLabel('E-mail destinatário',{exact:true}).fill('test@example.org');
  page.on('dialog',d=>d.accept());await page.getByRole('button',{name:'Enviar PDF por e-mail'}).click();
  await page.getByText('O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.').waitFor();
- assert.equal(sends,1);assert.deepEqual(errors,[]);
- console.log('Browser UI passed: request, per-store result, PDF link, disabled-mail feedback; mocked API only, no SMTP.');
+ assert.equal(sends,1);
+ await page.getByRole('button',{name:'Fechar coleta',exact:true}).click();
+ await page.getByRole('dialog').waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Ver coleta',exact:true}).first().click();
+ await page.getByText('Carregando coleta…',{exact:true}).waitFor();
+ await page.getByRole('link',{name:'Baixar PDF consolidado'}).waitFor();
+ const dialog=page.getByRole('dialog',{name:'Resultado por loja'});
+ assert.equal(await dialog.evaluate(el=>el.matches(':modal')),true);
+ let bounds=await dialog.boundingBox();assert(bounds.y>=0&&bounds.y<720);
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ failDetail=true;
+ await page.getByRole('button',{name:'Ver coleta',exact:true}).first().click();
+ await dialog.getByRole('alert').waitFor();
+ assert.match(await dialog.getByRole('alert').innerText(),/Não foi possível carregar/);
+ await page.getByRole('button',{name:'Fechar coleta',exact:true}).click();
+ failDetail=false;await page.setViewportSize({width:375,height:720});
+ await page.getByRole('button',{name:'Ver coleta',exact:true}).first().click();
+ await page.getByRole('link',{name:'Baixar PDF consolidado'}).waitFor();
+ bounds=await dialog.boundingBox();assert(bounds.x>=0&&bounds.width<=375&&bounds.y>=0);
+ await page.getByRole('button',{name:'Fechar coleta',exact:true}).click();
+ assert.deepEqual(errors,[]);
+ console.log('Browser UI passed: request, minutes form, 50-row view button, immediate loading, visible dialog, API failure, Escape, mobile, PDF link and disabled SMTP; mocked API only.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

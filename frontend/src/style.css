@@ -266,3 +266,19 @@ a {
     font-size: 28px;
   }
 }
+
+.batch-dialog {
+  width: min(1000px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  border: 1px solid #dbe3ed;
+  border-radius: 10px;
+  padding: 24px;
+  color: inherit;
+  background: white;
+  box-shadow: 0 20px 70px #132d4933;
+}
+.batch-dialog::backdrop { background: #172d4b88; }
+.batch-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.batch-dialog-header h3 { margin: 0; }
+.batch-dialog input[type="checkbox"] { display: inline-block; width: auto; margin-right: 8px; }
