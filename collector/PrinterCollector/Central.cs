@@ -1,0 +1,144 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+namespace PrinterCollector;
+
+record CentralConfig(string Printer, Guid InstallationId, string Secret, string? Token = null, Guid? CollectorId = null);
+record CentralPending(Guid TaskId, DateTimeOffset Deadline, Reading? Report, string? Error);
+sealed class Central : IDisposable
+{
+    public const string Server = "https://relatorioimpressoras.uaitelecom.com.br";
+    public static readonly string ConfigPath = Path.Combine(State.Root, "central.bin");
+    static readonly string PendingPath = Path.Combine(State.Root, "central-pending.bin");
+    readonly HttpClient http;
+    public Central(HttpMessageHandler? transport = null)
+    {
+        http = new HttpClient(transport ?? new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(Server + "/api/"), Timeout = TimeSpan.FromSeconds(25) };
+    }
+    public static bool Configured => File.Exists(ConfigPath);
+    public static void Prepare(string printer, string token)
+    {
+        if (Configured)
+            throw new InvalidOperationException("O vínculo existente deve ser recuperado, não substituído.");
+        var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        State.Save(ConfigPath, new CentralConfig(printer, Guid.NewGuid(), secret, token));
+    }
+    async Task<JsonElement> Post(string path, object body, string? auth = null)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        if (auth != null)
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth);
+        using var response = await http.SendAsync(message);
+        if (!response.IsSuccessStatusCode)
+        {
+            string code = "SERVER_REQUEST_FAILED";
+            try
+            {
+                var j = await response.Content.ReadFromJsonAsync<JsonElement>();
+                var c = j.GetProperty("code").GetString();
+                if (c != null && System.Text.RegularExpressions.Regex.IsMatch(c, "^[A-Z_]{3,60}$"))
+                    code = c;
+            }
+            catch { }
+            throw new CaptureFailure(code, code == "DEVICE_UNAUTHORIZED" ? "Coletor não autorizado. Consulte a TI para recuperar o vínculo." : "Não foi possível concluir a comunicação com o servidor.");
+        }
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+    public static bool NeedsEnrollment => Configured && State.Load<CentralConfig>(ConfigPath).CollectorId == null;
+    public static void ReplacePendingToken(string printer, string token)
+    {
+        var c = State.Load<CentralConfig>(ConfigPath);
+        if (c.CollectorId != null)
+            throw new InvalidOperationException();
+        State.Save(ConfigPath, c with
+        {
+            Printer = printer,
+            Token = token
+        });
+    }
+    public async Task Tick(Func<Settings, Task<Reading>> capture, Action<string> status)
+    {
+        var c = State.Load<CentralConfig>(ConfigPath);
+        if (c.CollectorId == null)
+        {
+            status("Vinculando esta loja ao servidor…");
+            var enrollment = await Post("collector/activate", new
+            {
+                token = c.Token,
+                installationId = c.InstallationId,
+                secret = c.Secret
+            });
+            c = c with
+            {
+                CollectorId = enrollment.GetProperty("id").GetGuid(),
+                Token = null
+            };
+            State.Save(ConfigPath, c);
+            State.Log("CENTRAL_ACTIVATED");
+        }
+        var auth = c.CollectorId + ":" + c.Secret;
+        var heartbeat = await Post("collector/heartbeat", new
+        {
+            version = State.Version
+        }, auth);
+        string store = heartbeat.GetProperty("store").GetString()!, model = heartbeat.GetProperty("model").GetString()!, serial = heartbeat.GetProperty("serial").GetString()!;
+        if (File.Exists(PendingPath))
+        {
+            var pending = State.Load<CentralPending>(PendingPath);
+            if (pending.Deadline <= DateTimeOffset.UtcNow)
+            {
+                File.Delete(PendingPath);
+                State.Log("CENTRAL_RESULT_EXPIRED");
+            }
+            else
+            {
+                await Submit(pending, auth);
+                status(store + " — coleta recebida pelo servidor.");
+                return;
+            }
+        }
+        var task = await Post("collector/tasks/claim", new
+        {
+        }, auth);
+        if (!task.TryGetProperty("id", out var id))
+        {
+            status(store + " — online, aguardando coleta pelo painel.");
+            return;
+        }
+        var deadline = task.GetProperty("deadline").GetDateTimeOffset();
+        Reading? reading = null;
+        string? error = null;
+        status(store + " — coletando para o painel…");
+        try
+        {
+            if (model != "Lexmark MX511de" || model != task.GetProperty("model").GetString() || serial != task.GetProperty("serial").GetString())
+                throw new InvalidOperationException();
+            reading = await capture(new Settings(c.Printer, store, serial, model));
+        }
+        catch (Exception) { error = "CAPTURE_FAILED"; State.Log("CENTRAL_CAPTURE_FAILED"); }
+        var result = new CentralPending(id.GetGuid(), deadline, reading, error);
+        State.Save(PendingPath, result);
+        await Submit(result, auth);
+        status(error == null ? store + " — coleta enviada ao painel." : store + " — falha informada ao painel; confira a impressora.");
+    }
+    async Task Submit(CentralPending p, string auth)
+    {
+        await Post("collector/tasks/" + p.TaskId + "/result", new
+        {
+            report = p.Report,
+            error = p.Error
+        }, auth);
+        File.Delete(PendingPath);
+        State.Log("CENTRAL_RESULT_ACCEPTED");
+    }
+    public async Task Unregister()
+    {
+        var c = State.Load<CentralConfig>(ConfigPath);
+        if (c.CollectorId != null)
+            await Post("collector/unregister", new
+            {
+            }, c.CollectorId + ":" + c.Secret);
+    }
+    public void Dispose() => http.Dispose();
+}

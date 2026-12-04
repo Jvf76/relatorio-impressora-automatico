@@ -22,7 +22,7 @@ public class DeliveryScheduler {
       JdbcTemplate d,
       JavaMailSender m,
       TransactionTemplate t,
-      @Value("${uai.mail-enabled}") boolean e,
+      @Value("${uai.legacy-mail-enabled:false}") boolean e,
       @Value("${uai.mail-from}") String f) {
     db = d;
     mail = m;

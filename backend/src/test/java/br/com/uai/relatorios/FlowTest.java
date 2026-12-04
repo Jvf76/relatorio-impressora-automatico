@@ -63,7 +63,7 @@ class FlowTest {
 
   @BeforeEach
   void clear() {
-    db.execute("TRUNCATE delivery,report,activation,collector,store,audit,rate_limit CASCADE");
+    db.execute("TRUNCATE collection_batch,delivery,report,activation,collector,store,audit,rate_limit CASCADE");
   }
 
   UUID store() {

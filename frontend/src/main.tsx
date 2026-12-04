@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { Batches } from "./Batches";
 type Store = {
   id: string;
   name: string;
@@ -31,12 +32,16 @@ async function api(path: string, method = "GET", data?: unknown) {
     },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
-  if (!r.ok)
+  if (!r.ok) {
+    const code=await r.clone().json().then(b=>b.code).catch(()=>null);
+    const messages:Record<string,string>={MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
+    if(messages[code]) throw Error(messages[code]);
     throw Error(
       r.status === 401
         ? "Entre novamente para continuar."
         : `Operação não concluída (${r.status}). Confira os dados e tente novamente.`,
     );
+  }
   return r.status === 204 || r.headers.get("content-length") === "0"
     ? null
     : r.text().then((t) => (t ? JSON.parse(t) : null));
@@ -174,6 +179,7 @@ function App() {
           </p>
         )}
         {busy && <p role="status">Atualizando…</p>}
+        {!deliveries && <Batches api={api} />}
         {deliveries ? (
           <section className="table">
             <table>
@@ -384,7 +390,7 @@ function App() {
                         model: f.get("model"),
                         serial: f.get("serial"),
                         recipient: f.get("recipient"),
-                        enabled: f.get("enabled") === "on",
+                        enabled: false,
                         day: Number(f.get("day")),
                         hour: Number(f.get("hour")),
                         maxAgeHours: Number(f.get("age")),
@@ -446,14 +452,7 @@ function App() {
                     />
                   </label>
                 </div>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    name="enabled"
-                    defaultChecked={(edit as Store).enabled ?? false}
-                  />
-                  Habilitar envio mensal (SMTP também deve estar habilitado)
-                </label>
+                <p>Envio mensal individual desativado nesta prova. Use a coleta consolidada no painel.</p>
                 <button disabled={busy}>Salvar</button>
                 <button
                   type="button"

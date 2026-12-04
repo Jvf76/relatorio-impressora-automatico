@@ -18,6 +18,11 @@ static class Program
         {
             try
             {
+                if (Central.Configured)
+                {
+                    using var central = new Central();
+                    central.Unregister().GetAwaiter().GetResult();
+                }
                 if (Directory.Exists(State.Root))
                     Directory.Delete(State.Root, true);
             }
@@ -29,7 +34,7 @@ static class Program
 }
 sealed class MainForm : Form
 {
-    Settings? settings; readonly NotifyIcon tray; readonly Label status = new() { AutoSize = true, MaximumSize = new Size(560, 0) }; readonly Panel content = new() { Dock = DockStyle.Fill, Padding = new Padding(24) }; readonly LocalJournal journal = new(); readonly LocalDelivery delivery; readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 }; bool quitting, busy; DateTimeOffset retry = DateTimeOffset.MinValue; int failures; string? lastPdf;
+    Settings? settings; readonly NotifyIcon tray; readonly Label status = new() { AutoSize = true, MaximumSize = new Size(560, 0) }; readonly Panel content = new() { Dock = DockStyle.Fill, Padding = new Padding(24) }; readonly LocalJournal journal = new(); readonly LocalDelivery delivery; readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 }; readonly Central central = new(); bool quitting, busy; DateTimeOffset retry = DateTimeOffset.MinValue; int failures; string? lastPdf;
     public MainForm(bool background)
     {
         Text = "Uai Relatórios de Impressoras";
@@ -43,13 +48,14 @@ sealed class MainForm : Form
         tray = new NotifyIcon { Icon = Icon, Text = "Uai Relatórios", Visible = true };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir Uai Relatórios", null, (_, _) => Open());
-        menu.Items.Add("Coletar PDF", null, async (_, _) => await Safe(CollectOnly));
+        menu.Items.Add("Verificar conexão", null, async (_, _) => await Safe(CheckSchedule));
         menu.Items.Add("Sair", null, (_, _) => { if (MessageBox.Show("A coleta e o envio ficarão pausados até abrir o aplicativo novamente. Sair?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) { quitting = true; Close(); } });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Open();
         FormClosing += (_, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
-        FormClosed += (_, _) => { timer.Stop(); tray.Dispose(); };
-        Shown += async (_, _) => { try { if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); Home(); if (background) Hide(); await Safe(CheckSchedule); } else Configure(); } catch { SetStatus("Não foi possível ler a configuração protegida. Os dados foram preservados; procure a TI."); content.Controls.Add(status); } };
+        FormClosed += (_, _) => { timer.Stop(); tray.Dispose(); central.Dispose(); };
+        Shown += async (_, _) => { try { if (Central.Configured) { CentralHome(); if (background) Hide(); await Safe(CheckSchedule); } else if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); ConfigureCentral(); } else ConfigureCentral(); } catch { SetStatus("Não foi possível ler a configuração protegida. Os dados foram preservados; procure a TI."); content.Controls.Add(status); } };
+        timer.Interval = 30000 + Random.Shared.Next(5000);
         timer.Tick += async (_, _) => { if (!busy && DateTimeOffset.UtcNow >= retry) await Safe(CheckSchedule); };
         timer.Start();
     }
@@ -73,9 +79,9 @@ sealed class MainForm : Form
         {
             await action();
             failures = 0;
-            retry = DateTimeOffset.UtcNow.AddMinutes(1);
+            retry = DateTimeOffset.UtcNow.AddSeconds(Central.Configured ? 30 : 60);
         }
-        catch(CaptureFailure e){failures++;retry=DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures));State.Log($"CAPTURE_FAILED code={e.Code}");SetStatus(e.Message+" ["+e.Code+"]");}
+        catch (CaptureFailure e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"CAPTURE_FAILED code={e.Code}"); SetStatus(e.Message + " [" + e.Code + "]"); }
         catch (Exception e) { failures++; retry = DateTimeOffset.UtcNow.AddMinutes(LocalSchedule.Backoff(failures)); State.Log($"LOCAL_ACTION_FAILED {e.GetType().Name} 0x{e.HResult:X8}"); SetStatus("Não foi possível concluir. Confira impressora, configuração do e-mail e logs. " + (settings?.Enabled == true ? "Nova verificação agendada." : "Nenhum envio automático está habilitado.")); }
         finally { busy = false; }
     }
@@ -91,6 +97,44 @@ sealed class MainForm : Form
         var b = new Button { Text = text, AutoSize = true, Padding = new Padding(10, 5, 10, 5), Margin = new Padding(0, 10, 0, 0) };
         b.Click += async (_, _) => await Safe(action);
         return b;
+    }
+    void CentralHome()
+    {
+        var p = Column();
+        p.Controls.Add(new Label { Text = "Uai Relatórios — conectado ao painel", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+        p.Controls.Add(new Label { Text = "A TI solicita as coletas pelo painel. Mantenha o aplicativo aberto na bandeja.\nServidor: " + Central.Server, AutoSize = true, MaximumSize = new Size(540, 0) });
+        p.Controls.Add(status);
+        SetStatus("Conectando ao servidor…");
+        p.Controls.Add(Button("Verificar conexão", CheckSchedule));
+        if (Central.NeedsEnrollment)
+            p.Controls.Add(Button("Corrigir autorização de vínculo", () => { ConfigureCentral(); return Task.CompletedTask; }));
+    }
+    void ConfigureCentral()
+    {
+        var p = Column();
+        p.Controls.Add(new Label { Text = "Vincular esta loja", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+        p.Controls.Add(new Label { Text = "A TI cadastra a loja no painel e gera uma autorização de uso único. O endereço do servidor já está configurado.", AutoSize = true, MaximumSize = new Size(540, 0) });
+        p.Controls.Add(new Label { Text = "IP da impressora", AutoSize = true });
+        var ip = new TextBox { Width = 500, Text = settings?.Printer ?? "" };
+        p.Controls.Add(ip);
+        p.Controls.Add(new Label { Text = "Autorização de vínculo (informada pela TI)", AutoSize = true });
+        var token = new TextBox { Width = 500, UseSystemPasswordChar = true, MaxLength = 100 };
+        p.Controls.Add(token);
+        p.Controls.Add(Button("Vincular ao painel", async () =>
+        {
+            using var view = new WebView2();
+            using var capture = new Capture(view, ip.Text.Trim());
+            if (token.Text.Trim().Length < 20)
+                throw new ArgumentException();
+            if (Central.Configured)
+                Central.ReplacePendingToken(ip.Text.Trim(), token.Text.Trim());
+            else
+                Central.Prepare(ip.Text.Trim(), token.Text.Trim());
+            token.Clear();
+            CentralHome();
+            await CheckSchedule();
+        }));
+        p.Controls.Add(status);
     }
     void Configure()
     {
@@ -159,6 +203,7 @@ sealed class MainForm : Form
         p.Controls.Add(new Label { Text = settings!.Store + "\nImpressora: " + settings.Printer + "\nVersão " + State.Version + " LAB — modo local", AutoSize = true, Margin = new Padding(0, 12, 0, 12) });
         p.Controls.Add(status);
         SetStatus(journal.Load().LastResult);
+        p.Controls.Add(Button("Vincular esta loja ao painel", () => { ConfigureCentral(); return Task.CompletedTask; }));
         p.Controls.Add(Button("Coletar PDF agora (sem enviar e-mail)", CollectOnly));
         p.Controls.Add(Button("Abrir pasta de relatórios", () => { string dir = Path.Combine(State.Root, "reports"); Directory.CreateDirectory(dir); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true }); return Task.CompletedTask; }));
         p.Controls.Add(Button("Verificar agendamento", CheckSchedule));
@@ -182,24 +227,18 @@ sealed class MainForm : Form
     }
     async Task CollectOnly()
     {
-        if (settings == null)
-        {
-            Configure();
-            return;
-        }
-        var r = await CaptureReport(settings);
-        SetStatus("PDF salvo. Contador: " + r.Counter.ToString("N0") + ". Nenhum e-mail enviado.");
+        if (Central.Configured)
+            await CheckSchedule();
+        else
+            ConfigureCentral();
     }
     async Task CheckSchedule()
     {
-        if (settings == null)
-            return;
-        if (!settings.Enabled)
+        if (Central.Configured)
         {
-            SetStatus("Envio automático desativado. Configure o e-mail quando desejar.");
+            await central.Tick(CaptureReport, SetStatus);
             return;
         }
-        await delivery.Tick(settings);
-        SetStatus(journal.Load().LastResult);
+        SetStatus("Vincule esta loja ao painel para habilitar as coletas. Nenhum e-mail local será enviado.");
     }
 }

@@ -1,0 +1,4 @@
+
+Servidor central: Apache PDFBox 3.0.8 e FontBox (Apache Software Foundation),
+Apache License 2.0. Código-fonte, licenças e avisos: https://pdfbox.apache.org/.
+Usado para gerar PDFs de dados estruturados; não incluído no executável Windows.

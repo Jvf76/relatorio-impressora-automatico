@@ -1,102 +1,78 @@
-# Uai Relatórios de Impressoras — modo local
+# Uai Relatórios de Impressoras
 
-Aplicativo Windows independente do Uai Suporte. **Não precisa de painel web,
-servidor central, domínio HTTPS ou token de ativação.**
+Coleta nas lojas por aplicativo Windows; painel e servidor independentes do Uai
+Suporte em https://relatorioimpressoras.uaitelecom.com.br.
 
-Um PC da loja consulta a impressora, guarda um PDF e envia o relatório mensal
-usando a conta de e-mail configurada. O provedor de e-mail continua necessário;
-SMTP não é um servidor próprio a implantar.
+## Uso do laboratório central
 
-## Instalar e configurar
+1. Entre no painel com a conta administrativa.
+2. Cadastre loja, modelo exato e série. Não habilite agendamento mensal nesta prova.
+3. Gere a autorização de vínculo da loja (uso único, validade de 10 minutos).
+4. Instale o LAB 0.3.0 no Windows autorizado. Informe IP da impressora e autorização.
+5. Mantenha o coletor executando na bandeja; ele inicia ao login do usuário.
+6. No painel, clique em **Coletar todas as lojas agora**. Aguarde os resultados
+   por até cinco minutos; depois baixe o PDF consolidado.
+7. Confira dados e destinatário antes de enviar. SMTP precisa estar configurado
+   pela TI no servidor; o instalador não leva senha de e-mail.
 
-1. Instale `UaiRelatorios-Setup-0.2.1-Lab.exe` no usuário Windows que utiliza o PC.
-2. Abra Uai Relatórios e informe loja, IP local da impressora e número de série.
-3. Sem configurar e-mail, já é possível salvar e usar **Coletar PDF agora**.
-4. Confira o PDF em **Abrir pasta de relatórios**, comparando com a impressora.
-5. Para envio mensal, configure host SMTP do provedor, porta 587 (STARTTLS) ou
-   465 (TLS), usuário, senha de aplicativo, remetente e destinatário.
-6. Escolha dia (1–31) e hora de Brasília. Em meses curtos, o último dia é usado.
-7. Marque **Autorizar envio mensal automático** e confirme o destinatário.
+O relatório é um único PDF, com quantas páginas forem necessárias. Leituras
+faltantes ficam explícitas. Contadores são acumulados, não consumo mensal.
+Somente Lexmark MX511de está habilitada: **Lados monocromáticos impressos → Total**.
+Ricoh e Brother aguardam validação eletrônica. Não use o contador geral no lugar.
 
-O envio fica **desativado por padrão**. O aplicativo não pede senha de e-mail para
-apenas coletar PDF. Use uma conta apropriada para esse envio; provedores que
-exigem exclusivamente OAuth sem SMTP autenticado por senha de aplicativo ainda
-não são suportados. Não envie credenciais pelo GitHub ou por esta conversa.
+## Executar em desenvolvimento
 
-O primeiro adaptador é Lexmark MX511de: seção **Lados monocromáticos impressos →
-Total**. O firmware real ainda precisa ser validado. Ricoh e Brother permanecem
-pendentes; não são substituídos silenciosamente por um contador genérico.
-
-## Funcionamento diário
-
-- Inicia ao entrar na conta do Windows e fica perto do relógio.
-- Fechar a janela mantém o aplicativo na bandeja; **Sair** pausa coleta e envio.
-- Precisa de PC ligado, usuário conectado e impressora acessível para coletar.
-- Envio também exige internet e acesso ao provedor SMTP.
-- Se o horário passar com o PC desligado, verifica o atraso na próxima abertura.
-- A coleta é atual, com horário real. Nunca apresenta contador atual como leitura
-  histórica do fechamento de um mês passado.
-- Meses perdidos são agrupados em uma pendência com indicação de atraso.
-- Falha antes da transmissão é tentada novamente com intervalos crescentes.
-- Entrega incerta fica bloqueada até **Conferir entrega incerta**; consulte o
-  destinatário antes de autorizar reenvio para evitar duplicação.
-
-## Arquivos locais e remoção
-
-Em `%LOCALAPPDATA%\UaiRelatorios`:
-
-- `standalone-settings.bin`: configuração protegida com DPAPI do usuário Windows.
-- `monthly.bin`: estado mensal e, quando necessário, um PDF pendente, também protegido.
-- `reports`: até dez PDFs recentes para conferência.
-- `events.log`: códigos de diagnóstico, sem senha, mensagem SMTP ou token.
-
-Não copie arquivos `.bin` para outro PC: a proteção é vinculada ao Windows/usuário.
-Saia pela bandeja antes de desinstalar. A desinstalação remove configuração e
-relatórios locais, sem depender de rede. Atualizações preservam esses dados.
-
-## Atualizar o aplicativo
-
-Use **Instalar atualização a partir de arquivo** para escolher um pacote recebido
-pela TI, pendrive ou pasta compartilhada. O app valida assinatura Authenticode,
-editor fixado na compilação, identidade do produto e versão mais recente antes
-de executá-lo. Exibe o SHA-256 do arquivo verificado.
-
-**O LAB ainda não possui editor de atualização configurado e bloqueia essa ação.**
-A TI precisa definir o certificado, compilar com `UPDATE_PUBLISHER_SHA256`, assinar
-o próximo instalador e validar o fluxo em Windows. Não existe bypass de assinatura.
-Também é possível testar uma atualização LAB manualmente pelo assistente, sem
-primeiro desinstalar; a preservação real ainda precisa de teste Windows.
-
-## Desenvolvimento e testes
-
-Requisitos: .NET SDK 10. Não é necessário Java, PostgreSQL ou Node para executar
-ou compilar o aplicativo local.
+Backend: Java 21, Maven e PostgreSQL 16. Frontend: Node compatível com Vite 7.
+Coletor: .NET SDK 10, build Windows x64 e WebView2 privado.
 
 ```sh
-dotnet restore collector/PrinterCollector
-dotnet build collector/PrinterCollector -c Release
+cp .env.example .env # preencher valores locais sem versionar segredos
+# Docker Compose: certificados próprios em .local/tls/server.crt e server.key
+docker compose up --build -d
+```
+
+Alternativamente, exporte as variáveis de .env e execute `mvn -f backend/pom.xml
+spring-boot:run`; API padrão em 127.0.0.1:8081. Compile o painel:
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Sirva frontend/dist via proxy HTTPS com /api/ para o backend. Os cookies exigem
+HTTPS por padrão. Não desative verificação TLS em produção.
+
+Instalação da VM e atualização com backup: [deployment/vm](deployment/vm/README.md).
+O pacote update.py atualiza somente API/painel, com migração aditiva e backup.
+
+## Testes
+
+```sh
+scripts/test-backend.sh # banco temporário isolado, porta 55439
 dotnet run --project collector/PolicyTests
-node --test tests/*.test.cjs # testes opcionais do extrator JavaScript
+node --test tests/*.test.cjs
+npm --prefix frontend run build
+CHROMIUM_PATH=/caminho/chromium node tests/browser/batches.mjs
 ```
 
-Para publicar Windows x64 autocontido:
+## Publicação Windows
 
 ```sh
-dotnet publish collector/PrinterCollector -c Release -r win-x64 --self-contained true -o artifacts/app
-```
-
-Para gerar o instalador completo com WebView2 privado pelo Inno Setup no Linux:
-
-```sh
-export WEBVIEW_DIR='/caminho/runtime-oficial-extraido'
-export WEBVIEW_CAB='/caminho/runtime-oficial.cab'
-export ISCC='/caminho/InnoSetup/ISCC.exe'
-export WINEPREFIX='/caminho/prefixo-wine'
+export DOTNET=/caminho/dotnet
+export WEBVIEW_DIR=/caminho/runtime-oficial-extraido
+export WEBVIEW_CAB=/caminho/runtime-oficial.cab
+export ISCC=/caminho/InnoSetup/ISCC.exe
+export WINEPREFIX=/caminho/prefixo-wine
 scripts/build-windows.sh
 ```
 
-O instalador inclui .NET, WebView2 e licenças, sem senhas ou conta SMTP embutida.
-A origem/hash do runtime estão em `deployment/webview2-provenance.json`.
+O instalador inclui .NET e WebView2; LAB ainda sem assinatura Authenticode.
+As versões anteriores permanecem preservadas. Não se instala automaticamente.
+Versão 0.3.0 pausa o envio local e pede vínculo ao servidor; preserva configuração
+anterior. Credencial central e pendência ficam protegidas por DPAPI CurrentUser.
+A desinstalação central requer comunicação para revogar o coletor antes de remover
+dados. Não copie arquivos .bin entre computadores.
 
-O código antigo de servidor/painel foi preservado como histórico, mas não integra
-nem é necessário no fluxo local. Consulte [limitações e arquitetura atual](docs/modo-local.md).
+Detalhes do fluxo, endpoints, equipamentos de referência e limitações:
+[coleta central](docs/coleta-central.md). O modo local 0.2.1 permanece documentado
+em [modo local](docs/modo-local.md). A nova integração ainda exige prova Windows.
