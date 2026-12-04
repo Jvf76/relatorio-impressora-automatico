@@ -32,6 +32,6 @@ try:
  print('Nenhum SMTP foi ativado, nenhum envio ou instalação Windows foi executado.')
 except Exception:
  run('systemctl','stop','uai-printers');shutil.copy2(backup/'server.jar',root/'server.jar');shutil.copytree(backup/'web',root/'web',dirs_exist_ok=True);run('systemctl','start','uai-printers')
- print('Versão anterior restaurada. Migração V2 é aditiva; backup do banco preservado em',backup)
+ print('Versão anterior restaurada. Migrações são aditivas; backup do banco preservado em',backup)
  print('API anterior disponível:',ready())
  raise SystemExit(1)

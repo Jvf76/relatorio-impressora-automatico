@@ -49,6 +49,11 @@ public final class Policy {
   }
 
   public static boolean due(int day, int hour, ZonedDateTime now) {
-    return now.getDayOfMonth() >= day && (now.getDayOfMonth() > day || now.getHour() >= hour);
+    return due(day, hour, 0, now);
+  }
+
+  public static boolean due(int day, int hour, int minute, ZonedDateTime now) {
+    return now.getDayOfMonth() > day || (now.getDayOfMonth() == day
+        && !now.toLocalTime().isBefore(LocalTime.of(hour, minute)));
   }
 }

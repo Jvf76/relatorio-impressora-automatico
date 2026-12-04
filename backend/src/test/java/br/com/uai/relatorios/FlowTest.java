@@ -251,4 +251,14 @@ class FlowTest {
                 .content(" ".repeat(4500001)))
         .andExpect(status().isPayloadTooLarge());
   }
+  @Test
+  void minutePersistsAndRejectsOutOfRange() throws Exception {
+    String body="{\"name\":\"Loja teste\",\"model\":\"Lexmark MX511de\",\"serial\":\"TEST\",\"recipient\":\"\",\"enabled\":false,\"day\":20,\"hour\":14,\"minute\":30,\"maxAgeHours\":72}";
+    var response=http.perform(post("/api/stores").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(body)).andExpect(status().isOk()).andReturn();
+    UUID id=UUID.fromString(json.readTree(response.getResponse().getContentAsString()).get("id").asText());
+    assertEquals(30,db.queryForObject("SELECT send_minute FROM store WHERE id=?",Integer.class,id));
+    http.perform(put("/api/stores/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(body.replace(":30,",":45,"))).andExpect(status().isOk());
+    assertEquals(45,db.queryForObject("SELECT send_minute FROM store WHERE id=?",Integer.class,id));
+    for(int invalid:new int[]{-1,60}) http.perform(post("/api/stores").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(body.replace(":30,",":"+invalid+","))).andExpect(status().isBadRequest());
+  }
 }

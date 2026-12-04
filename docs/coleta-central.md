@@ -76,3 +76,11 @@ O agendamento antigo por loja permanece no código legado, mas exige a proprieda
 separada uai.legacy-mail-enabled (false por padrão). Habilitar o SMTP manual não
 ativa esse agendamento; sua opção também foi retirada do painel. Esta entrega valida primeiro o fluxo manual.
 Nenhum coletor foi instalado remotamente e nenhum e-mail real foi enviado.
+
+## Horário com minutos
+
+Migration V3 acrescenta send_minute (0–59, padrão 0). Cadastro/edição aceitam
+minute; configurações existentes continuam no minuto zero. O painel permite
+14h30, por exemplo, sempre em Brasília. Isto não habilita o envio mensal
+consolidado, ainda pendente. Testes: 24 backend aprovados; formulário com minutos
+validado em Chromium com API simulada. Não exige atualização do Windows.

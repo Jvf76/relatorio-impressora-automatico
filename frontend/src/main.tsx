@@ -11,6 +11,7 @@ type Store = {
   enabled: boolean;
   send_day: number;
   send_hour: number;
+  send_minute: number;
   max_age_hours: number;
   last_seen: string | null;
   counter: number | null;
@@ -280,7 +281,7 @@ function App() {
                       <td>{date(s.collected_at)}</td>
                       <td>
                         {s.enabled
-                          ? `Dia ${s.send_day}, ${s.send_hour}h`
+                          ? `Dia ${s.send_day}, ${String(s.send_hour).padStart(2,"0")}:${String(s.send_minute ?? 0).padStart(2,"0")}`
                           : "Desativado"}
                       </td>
                       <td>
@@ -393,6 +394,7 @@ function App() {
                         enabled: false,
                         day: Number(f.get("day")),
                         hour: Number(f.get("hour")),
+                        minute: Number(f.get("minute")),
                         maxAgeHours: Number(f.get("age")),
                       },
                     );
@@ -439,6 +441,11 @@ function App() {
                       defaultValue={(edit as Store).send_hour ?? 9}
                       required
                     />
+                  </label>
+                  <label>
+                    Minutos
+                    <input name="minute" type="number" min="0" max="59"
+                      defaultValue={(edit as Store).send_minute ?? 0} required />
                   </label>
                   <label>
                     Leitura até (horas)

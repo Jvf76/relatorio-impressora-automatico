@@ -36,7 +36,7 @@ public class DeliveryScheduler {
     if (!enabled || from.isBlank()) return;
     var now = ZonedDateTime.now(ZoneId.of("America/Sao_Paulo"));
     for (var s : db.queryForList("SELECT * FROM store WHERE enabled")) {
-      if (!Policy.due((Integer) s.get("send_day"), (Integer) s.get("send_hour"), now)) continue;
+      if (!Policy.due((Integer) s.get("send_day"), (Integer) s.get("send_hour"), (Integer) s.get("send_minute"), now)) continue;
       db.update(
           "INSERT INTO delivery(id,store_id,month,status,recipient) VALUES(?,?,?,'PENDING',?) ON"
               + " CONFLICT(store_id,month) DO NOTHING",

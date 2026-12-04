@@ -38,6 +38,7 @@ public class Api {
       boolean enabled,
       @Min(1) @Max(28) int day,
       @Min(0) @Max(23) int hour,
+      @Min(0) @Max(59) int minute,
       @Min(1) @Max(168) int maxAgeHours) {}
 
   @GetMapping("/stores")
@@ -56,7 +57,7 @@ public class Api {
     UUID id = UUID.randomUUID();
     validate(s);
     db.update(
-        "INSERT INTO store VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO store(id,name,printer_model,printer_serial,recipient,enabled,send_day,send_hour,send_minute,max_age_hours) VALUES(?,?,?,?,?,?,?,?,?,?)",
         id,
         s.name,
         s.model,
@@ -65,6 +66,7 @@ public class Api {
         s.enabled,
         s.day,
         s.hour,
+        s.minute,
         s.maxAgeHours);
     audit("STORE_CREATED", id);
     return Map.of("id", id);
@@ -76,7 +78,7 @@ public class Api {
     Policy.check(
         db.update(
                 "UPDATE store SET"
-                    + " name=?,printer_model=?,printer_serial=?,recipient=?,enabled=?,send_day=?,send_hour=?,max_age_hours=?"
+                    + " name=?,printer_model=?,printer_serial=?,recipient=?,enabled=?,send_day=?,send_hour=?,send_minute=?,max_age_hours=?"
                     + " WHERE id=?",
                 s.name,
                 s.model,
@@ -85,6 +87,7 @@ public class Api {
                 s.enabled,
                 s.day,
                 s.hour,
+        s.minute,
                 s.maxAgeHours,
                 id)
             == 1,
