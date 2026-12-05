@@ -14,8 +14,10 @@ Suporte em https://relatorioimpressoras.uaitelecom.com.br.
    por até cinco minutos; depois baixe o PDF consolidado.
 7. Para escolher um horário, use **Gerenciar → Agendar coleta** na loja. Informe
    dia do mês, hora e minutos de Brasília. Repete mensalmente; sábado e domingo
-   passam para a segunda-feira seguinte. Confira as próximas seis datas no formulário.
-8. Confira dados e destinatário antes de enviar. SMTP precisa estar configurado
+   passam para a segunda-feira seguinte. Informe o destinatário do relatório automático
+   e confira as próximas seis datas no formulário. Após a coleta, o servidor envia o PDF.
+8. O envio manual continua disponível para coletas solicitadas manualmente.
+   SMTP precisa estar configurado
    pela TI no servidor; o instalador não leva senha de e-mail.
 
 O relatório é um único PDF, com quantas páginas forem necessárias. Leituras

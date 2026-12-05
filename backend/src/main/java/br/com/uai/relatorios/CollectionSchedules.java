@@ -1,8 +1,10 @@
 package br.com.uai.relatorios;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.sql.Timestamp;
 import java.time.*;
@@ -26,14 +28,18 @@ public class CollectionSchedules {
   }
 
   record Request(
-      @Min(1) @Max(31) int day, @Min(0) @Max(23) int hour, @Min(0) @Max(59) int minute) {}
+      @Min(1) @Max(31) int day,
+      @Min(0) @Max(23) int hour,
+      @Min(0) @Max(59) int minute,
+      @Email @Size(max = 254) String recipient) {}
 
   static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
   @GetMapping("/stores/{store}/schedule")
   public List<Map<String, Object>> list(@PathVariable UUID store) {
     return db.queryForList(
-        "SELECT id,run_at,status,batch_id,monthly_day,monthly_hour,monthly_minute,monthly_period"
+        "SELECT"
+            + " id,run_at,status,batch_id,monthly_day,monthly_hour,monthly_minute,monthly_period,auto_recipient"
             + " FROM collection_schedule WHERE store_id=? ORDER BY created_at DESC,id LIMIT 10",
         store);
   }
@@ -41,6 +47,7 @@ public class CollectionSchedules {
   @PostMapping("/stores/{store}/schedule")
   public Map<String, Object> save(
       @PathVariable UUID store, @Valid @RequestBody Request body, Principal user) {
+    Policy.check(body.recipient() != null && !body.recipient().isBlank(), "RECIPIENT_REQUIRED");
     return tx.execute(
         t -> {
           db.queryForMap("SELECT id FROM store WHERE id=? FOR UPDATE", store);
@@ -98,8 +105,8 @@ public class CollectionSchedules {
     UUID id = UUID.randomUUID();
     db.update(
         "INSERT INTO"
-            + " collection_schedule(id,store_id,run_at,requested_by,monthly_day,monthly_hour,monthly_minute,monthly_period)"
-            + " VALUES(?,?,?,?,?,?,?,?)",
+            + " collection_schedule(id,store_id,run_at,requested_by,monthly_day,monthly_hour,monthly_minute,monthly_period,auto_recipient)"
+            + " VALUES(?,?,?,?,?,?,?,?,?)",
         id,
         store,
         Timestamp.from(o.at()),
@@ -107,7 +114,8 @@ public class CollectionSchedules {
         body.day(),
         body.hour(),
         body.minute(),
-        java.sql.Date.valueOf(o.period().atDay(1)));
+        java.sql.Date.valueOf(o.period().atDay(1)),
+        body.recipient() == null ? null : body.recipient().trim());
     return id;
   }
 
@@ -119,7 +127,8 @@ public class CollectionSchedules {
         new Request(
             (Integer) q.get("monthly_day"),
             (Integer) q.get("monthly_hour"),
-            (Integer) q.get("monthly_minute"));
+            (Integer) q.get("monthly_minute"),
+            (String) q.get("auto_recipient"));
     var id =
         insertMonthly(
             (UUID) q.get("store_id"),
@@ -146,6 +155,7 @@ public class CollectionSchedules {
   public void tick() {
     tx.executeWithoutResult(
         t -> {
+          db.execute("SELECT pg_advisory_xact_lock(9012027)");
           var due =
               db.queryForList(
                   "SELECT q.*,s.name,s.printer_model,s.printer_serial,c.id AS"
@@ -153,7 +163,7 @@ public class CollectionSchedules {
                       + " s.id=q.store_id LEFT JOIN collector c ON c.store_id=s.id WHERE"
                       + " q.status='SCHEDULED' AND q.run_at<=now() ORDER BY q.run_at LIMIT 500 FOR"
                       + " UPDATE OF s,q SKIP LOCKED");
-          UUID batch = null;
+          Map<String, UUID> groups = new HashMap<>();
           for (var q : due) {
             var at = ((Timestamp) q.get("run_at")).toInstant();
             if (at.plusSeconds(300).isBefore(Instant.now())) {
@@ -162,12 +172,22 @@ public class CollectionSchedules {
               advance(q);
               continue;
             }
+            String recipient = (String) q.get("auto_recipient");
+            boolean automatic = recipient != null && !recipient.isBlank();
+            String key =
+                automatic
+                    ? recipient + "|" + q.get("run_at") + "|" + q.get("monthly_period")
+                    : "manual";
+            UUID batch = groups.get(key);
             if (batch == null) {
               batch = UUID.randomUUID();
+              groups.put(key, batch);
               db.update(
-                  "INSERT INTO collection_batch(id,deadline,requested_by) VALUES(?,now()+interval"
-                      + " '5 minutes','scheduled')",
-                  batch);
+                  "INSERT INTO collection_batch(id,deadline,requested_by,recipient,auto_send)"
+                      + " VALUES(?,now()+interval '5 minutes','scheduled',?,?)",
+                  batch,
+                  recipient,
+                  automatic);
             }
             String state =
                 !"Lexmark MX511de".equals(q.get("printer_model"))

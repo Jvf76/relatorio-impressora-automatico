@@ -1,3 +1,6 @@
+> O envio mensal automático também está implementado. Consulte
+> [envio automático](envio-automatico.md). O fluxo manual abaixo permanece disponível.
+
 # Envio central por e-mail
 
 O envio manual está implementado em POST /api/batches/{id}/send: congela um PDF,

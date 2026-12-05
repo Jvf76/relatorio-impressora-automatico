@@ -94,16 +94,16 @@ public class Batches {
   @GetMapping("/batches")
   public List<Map<String, Object>> list() {
     return db.queryForList(
-        "SELECT id,created_at,deadline,status,recipient,sent_at FROM collection_batch ORDER BY"
-            + " created_at DESC LIMIT 50");
+        "SELECT id,created_at,deadline,status,recipient,sent_at,auto_send,mail_error FROM"
+            + " collection_batch ORDER BY created_at DESC LIMIT 50");
   }
 
   @GetMapping("/batches/{id}")
   public Map<String, Object> detail(@PathVariable UUID id) {
     var b =
         db.queryForMap(
-            "SELECT id,created_at,deadline,status,recipient,sent_at FROM collection_batch WHERE"
-                + " id=?",
+            "SELECT id,created_at,deadline,status,recipient,sent_at,auto_send,mail_error FROM"
+                + " collection_batch WHERE id=?",
             id);
     b.put("tasks", rows(id));
     return b;
@@ -124,7 +124,8 @@ public class Batches {
     return tx.execute(
         t -> {
           var c = api.auth(h);
-          db.queryForMap("SELECT id FROM collector WHERE id=? AND NOT revoked FOR UPDATE", c.get("id"));
+          db.queryForMap(
+              "SELECT id FROM collector WHERE id=? AND NOT revoked FOR UPDATE", c.get("id"));
           api.auth(h); // Recheck after acquiring the lock: revocation/rotation may have raced.
           api.rate(c.get("id"), "claim", 180);
           var jobs =
@@ -246,7 +247,9 @@ public class Batches {
           try {
             byte[] pdf = BatchPdf.create(id, b.get("created_at"), rows);
             db.update(
-                "UPDATE collection_batch SET status='QUEUED',recipient=?,pdf=? WHERE id=?",
+                "UPDATE collection_batch SET"
+                    + " status='QUEUED',recipient=?,pdf=?,auto_send=false,mail_error=NULL WHERE"
+                    + " id=?",
                 body.recipient,
                 pdf,
                 id);
@@ -255,6 +258,39 @@ public class Batches {
           }
           api.audit("BATCH_SEND_QUEUED", id);
           return Map.of("queued", true);
+        });
+  }
+
+  void queueAutomatic() {
+    if (!mailEnabled || from.isBlank()) {
+      db.update(
+          "UPDATE collection_batch SET mail_error='MAIL_DISABLED' WHERE status='READY' AND"
+              + " auto_send AND mail_error IS DISTINCT FROM 'PDF_FAILED'");
+      return;
+    }
+    tx.executeWithoutResult(
+        t -> {
+          var pending =
+              db.queryForList(
+                  "SELECT id,created_at,recipient FROM collection_batch WHERE status='READY' AND"
+                      + " auto_send AND (mail_error IS NULL OR mail_error='MAIL_DISABLED') ORDER BY"
+                      + " created_at FOR UPDATE SKIP LOCKED LIMIT 50");
+          for (var b : pending) {
+            try {
+              byte[] pdf =
+                  BatchPdf.create(
+                      (UUID) b.get("id"), b.get("created_at"), rows((UUID) b.get("id")));
+              db.update(
+                  "UPDATE collection_batch SET status='QUEUED',pdf=?,mail_error=NULL WHERE id=?",
+                  pdf,
+                  b.get("id"));
+              api.audit("BATCH_AUTO_SEND_QUEUED", (UUID) b.get("id"));
+            } catch (java.io.IOException e) {
+              db.update(
+                  "UPDATE collection_batch SET mail_error='PDF_FAILED' WHERE id=?", b.get("id"));
+              api.audit("BATCH_AUTO_PDF_FAILED", (UUID) b.get("id"));
+            }
+          }
         });
   }
 
@@ -269,8 +305,9 @@ public class Batches {
             + " EXISTS(SELECT 1 FROM collection_task t WHERE t.batch_id=b.id AND t.status IN"
             + " ('WAITING','COLLECTING'))");
     db.update(
-        "UPDATE collection_batch SET status='UNKNOWN' WHERE status='SENDING' AND"
-            + " send_started_at<now()-interval '10 minutes'");
+        "UPDATE collection_batch SET status='UNKNOWN',mail_error='DELIVERY_UNCERTAIN' WHERE"
+            + " status='SENDING' AND send_started_at<now()-interval '10 minutes'");
+    queueAutomatic();
     if (!mailEnabled || from.isBlank()) return;
     var job =
         tx.execute(
@@ -304,7 +341,10 @@ public class Batches {
       state = "UNKNOWN";
     }
     db.update(
-        "UPDATE collection_batch SET status=?,sent_at=now() WHERE id=?", state, job.get("id"));
+        "UPDATE collection_batch SET status=?,sent_at=now(),mail_error=? WHERE id=?",
+        state,
+        "UNKNOWN".equals(state) ? "DELIVERY_UNCERTAIN" : null,
+        job.get("id"));
     api.audit("BATCH_MAIL_" + state, job.get("id"));
   }
 }

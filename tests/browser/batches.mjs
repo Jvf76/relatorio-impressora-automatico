@@ -66,9 +66,10 @@ try{
  await page.getByLabel('Minutos',{exact:true}).fill('37');
  await page.getByText('ajustada para segunda-feira',{exact:false}).waitFor();
  assert.equal(await page.locator('input[type=datetime-local]').count(),0);
+ await page.getByLabel('Destinatário do relatório automático').fill('test@example.org');
  await page.getByRole('button',{name:'Salvar agendamento'}).click();
  await page.getByRole('dialog').waitFor({state:'hidden'});
- assert.deepEqual(scheduleBody,{day:5,hour:14,minute:37});
+ assert.deepEqual(scheduleBody,{day:5,hour:14,minute:37,recipient:'test@example.org'});
  await page.route('**/api/mail/status',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({enabled:false})}));
  await page.reload();
  const toolbar=await page.getByRole('button',{name:'Coletar todas as lojas agora'}).boundingBox();
@@ -78,6 +79,12 @@ try{
  await page.getByRole('button',{name:'Enviar PDF por e-mail'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Enviar PDF por e-mail'}).isDisabled(),true);
  await page.getByText('Envio por e-mail desabilitado.',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Fechar coleta',exact:true}).click();
+ batch.auto_send=true;batch.mail_error='MAIL_DISABLED';batch.recipient='test@example.org';
+ await page.getByRole('button',{name:'Ver coleta',exact:true}).first().click();
+ await page.getByText('Envio automático para test@example.org.',{exact:false}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Enviar PDF por e-mail'}).count(),0);
+ await page.getByRole('link',{name:'Baixar PDF consolidado'}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('Browser UI passed: request, minutes form, 50-row view button, immediate loading, visible dialog, API failure, Escape, mobile, PDF link and disabled SMTP; mocked API only.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

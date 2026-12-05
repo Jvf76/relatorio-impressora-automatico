@@ -26,7 +26,11 @@ aproximadamente a cada 30–35 segundos. Hora configurada inicia a solicitação
 é uma garantia de captura instantânea. Prazo técnico de resposta continua cinco
 minutos. Não se substituem ausências por contadores antigos.
 
-O envio por e-mail continua separado da coleta. Esta mudança não ativa envios.
+O envio automático está integrado pela migração V6. Ao salvar o agendamento,
+informe o destinatário. Depois da coleta ou encerramento do prazo técnico, o
+servidor gera o PDF e envia sem clique manual. Agendamentos antigos sem destinatário
+automático devem ser editados e salvos uma vez; registros históricos não são enviados
+retroativamente. Confira [envio automático](envio-automatico.md).
 
 ## Banco e API
 

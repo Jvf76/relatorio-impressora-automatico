@@ -5,11 +5,11 @@ if os.geteuid()!=0:raise SystemExit('Execute com sudo em terminal interativo.')
 p=pathlib.Path('/etc/uai-printers/server.env')
 if not p.is_file():raise SystemExit('Servidor não instalado.')
 print('SMTP: mx1.uaitelecom.com.br:587; STARTTLS obrigatório; validação TLS habilitada.')
-user=input('Usuário/remetente [uaisuporte@uaitelecom.com.br]: ').strip() or 'uaisuporte@uaitelecom.com.br'
+user=input('Usuário/remetente [relatorioimpressoras@uaitelecom.com.br]: ').strip() or 'relatorioimpressoras@uaitelecom.com.br'
 if '@' not in user or any(c in user for c in '\r\n"\\ '):raise SystemExit('E-mail inválido.')
 password=getpass.getpass('Senha SMTP (não será exibida): ')
 if not password or any(c in password for c in '\r\n\0'):raise SystemExit('Senha inválida.')
-if input('Habilitar o envio manual pelo painel? Digite HABILITAR: ')!='HABILITAR':raise SystemExit('Nenhuma alteração aplicada.')
+if input('Habilitar envio manual e automático dos agendamentos? Digite HABILITAR: ')!='HABILITAR':raise SystemExit('Nenhuma alteração aplicada.')
 print('Verificando certificado TLS e autenticação SMTP. Nenhuma mensagem será enviada...')
 try:
  with smtplib.SMTP('mx1.uaitelecom.com.br',587,timeout=15) as smtp:

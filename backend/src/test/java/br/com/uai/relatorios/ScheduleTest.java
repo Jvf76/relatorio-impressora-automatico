@@ -45,7 +45,12 @@ class ScheduleTest {
 
   UUID save() {
     return (UUID)
-        schedules.save(store, new CollectionSchedules.Request(5, 14, 37), () -> "admin").get("id");
+        schedules
+            .save(
+                store,
+                new CollectionSchedules.Request(5, 14, 37, "test@example.org"),
+                () -> "admin")
+            .get("id");
   }
 
   @Test
@@ -76,7 +81,11 @@ class ScheduleTest {
             "SELECT count(*) FROM collection_schedule WHERE status='SCHEDULED'", Integer.class));
     assertThrows(
         IllegalArgumentException.class,
-        () -> schedules.save(store, new CollectionSchedules.Request(32, 14, 37), () -> "admin"));
+        () ->
+            schedules.save(
+                store,
+                new CollectionSchedules.Request(32, 14, 37, "test@example.org"),
+                () -> "admin"));
   }
 
   @Test
@@ -189,6 +198,133 @@ class ScheduleTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(6))
         .andExpect(jsonPath("$[0].runAt").isString());
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM collection_schedule", Integer.class));
+  }
+
+  Batches mailWorker(org.springframework.mail.javamail.JavaMailSender sender) {
+    return new Batches(db, api, tx, sender, true, "sender@example.org");
+  }
+
+  @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+  @Test
+  void automaticMailAfterCollectionWithoutManualClickAndNoDuplicate() throws Exception {
+    String secret = Policy.token();
+    UUID cid = UUID.randomUUID();
+    api.enrollment(new Api.Enrollment((String) api.activate(store).get("token"), cid, secret));
+    save();
+    db.update("UPDATE collection_schedule SET run_at=now()-interval '1 second'");
+    schedules.tick();
+    String auth = "Bearer " + cid + ":" + secret;
+    var task = batches.claim(auth);
+    var report =
+        new Api.Report(
+            UUID.randomUUID(),
+            Instant.now(),
+            "TEST",
+            "Lexmark MX511de",
+            237418,
+            "lexmark.monochrome.media.total",
+            Base64.getEncoder().encodeToString("%PDF-test".getBytes()));
+    batches.result(auth, (UUID) task.get("id"), new Batches.Result(report, null));
+    var sender = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
+    var message = new jakarta.mail.internet.MimeMessage((jakarta.mail.Session) null);
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(message);
+    var worker = mailWorker(sender);
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var a = pool.submit(() -> worker.tick());
+      var b = pool.submit(() -> worker.tick());
+      a.get();
+      b.get();
+    }
+    worker.tick();
+    org.mockito.Mockito.verify(sender, org.mockito.Mockito.times(1)).send(message);
+    assertEquals("test@example.org", message.getAllRecipients()[0].toString());
+    assertEquals("SENT", batches.detail((UUID) task.get("batch_id")).get("status"));
+    assertEquals(
+        "test@example.org",
+        db.queryForObject(
+            "SELECT auto_recipient FROM collection_schedule WHERE status='SCHEDULED'",
+            String.class));
+  }
+
+  @Test
+  void smtpDisabledWaitsThenAutomaticallySendsIncompletePdf() throws Exception {
+    save();
+    db.update("UPDATE collection_schedule SET run_at=now()-interval '1 second'");
+    schedules.tick();
+    batches.tick();
+    UUID id = db.queryForObject("SELECT id FROM collection_batch", UUID.class);
+    assertEquals("READY", batches.detail(id).get("status"));
+    assertEquals("MAIL_DISABLED", batches.detail(id).get("mail_error"));
+    var sender = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
+    var message = new jakarta.mail.internet.MimeMessage((jakarta.mail.Session) null);
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(message);
+    mailWorker(sender).tick();
+    assertEquals("SENT", batches.detail(id).get("status"));
+    try (var pdf = org.apache.pdfbox.Loader.loadPDF(batches.pdf(id).getBody())) {
+      String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+      assertTrue(text.contains("SEM LEITURA"));
+    }
+  }
+
+  @Test
+  void automaticDeliveryUncertainNeverRetries() {
+    save();
+    db.update("UPDATE collection_schedule SET run_at=now()-interval '1 second'");
+    schedules.tick();
+    var sender = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
+    org.mockito.Mockito.when(sender.createMimeMessage())
+        .thenThrow(new RuntimeException("simulated"));
+    var worker = mailWorker(sender);
+    worker.tick();
+    worker.tick();
+    assertEquals("UNKNOWN", db.queryForObject("SELECT status FROM collection_batch", String.class));
+    org.mockito.Mockito.verify(sender, org.mockito.Mockito.times(1)).createMimeMessage();
+  }
+
+  @Test
+  void recipientsAreIsolatedAndSameRecipientIsConsolidated() {
+    save();
+    for (int i = 0; i < 2; i++) {
+      UUID other = UUID.randomUUID();
+      db.update(
+          "INSERT INTO store(id,name,printer_model,printer_serial) VALUES(?,'Other','Lexmark"
+              + " MX511de',?)",
+          other,
+          "OTHER" + i);
+      schedules.save(
+          other,
+          new CollectionSchedules.Request(
+              5, 14, 37, i == 0 ? "test@example.org" : "other@example.org"),
+          () -> "admin");
+    }
+    db.update("UPDATE collection_schedule SET run_at=now()-interval '1 second'");
+    schedules.tick();
+    assertEquals(2, db.queryForObject("SELECT count(*) FROM collection_batch", Integer.class));
+    assertEquals(
+        2,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_task t JOIN collection_batch b ON b.id=t.batch_id"
+                + " WHERE b.recipient='test@example.org'",
+            Integer.class));
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_task t JOIN collection_batch b ON b.id=t.batch_id"
+                + " WHERE b.recipient='other@example.org'",
+            Integer.class));
+  }
+
+  @Test
+  void automaticScheduleNeedsRecipient() throws Exception {
+    http.perform(
+            post("/api/stores/" + store + "/schedule")
+                .with(user("admin").roles("ADMIN"))
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"day\":5,\"hour\":14,\"minute\":37}"))
+        .andExpect(status().isBadRequest());
     assertEquals(0, db.queryForObject("SELECT count(*) FROM collection_schedule", Integer.class));
   }
 
