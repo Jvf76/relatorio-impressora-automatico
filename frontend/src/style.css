@@ -284,3 +284,5 @@ a {
 .batch-dialog input[type="checkbox"] { display: inline-block; width: auto; margin-right: 8px; }
 
 .collection-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 24px; }
+
+.printer-history { max-width: 1100px; }

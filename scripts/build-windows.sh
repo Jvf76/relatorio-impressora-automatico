@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${DOTNET:=dotnet}"
-: "${VERSION:=0.3.2}"
+: "${VERSION:=0.3.3}"
 : "${WEBVIEW_DIR:?Diretório oficial extraído do WebView2 Fixed x64}"
 : "${WEBVIEW_CAB:?CAB oficial correspondente}"
 : "${ISCC:?Caminho do compilador Inno Setup}"
@@ -22,7 +22,7 @@ mkdir -p artifacts/app/legal
 cp -a legal/. artifacts/app/legal/
 python3 - "$VERSION" <<'BUILDINFO'
 import hashlib,json,pathlib,sys,datetime
-files=list(pathlib.Path('collector/PrinterCollector').glob('*.cs'))+[pathlib.Path('collector/PrinterCollector/extract.js')]
+files=list(pathlib.Path('collector/PrinterCollector').glob('*.cs'))+[pathlib.Path('collector/PrinterCollector/extract.js')]+list(pathlib.Path('collector/PrinterCollector/Assets').glob('*'))
 info={'version':sys.argv[1],'builtAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'sources':{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
 pathlib.Path('artifacts/app/build-info.json').write_text(json.dumps(info,indent=2))
 BUILDINFO

@@ -92,10 +92,34 @@ public class Batches {
   }
 
   @GetMapping("/batches")
-  public List<Map<String, Object>> list() {
+  public List<Map<String, Object>> list(
+      @RequestParam(defaultValue = "false") boolean sentOnly,
+      @RequestParam(required = false) UUID storeId,
+      @RequestParam(defaultValue = "0") int page) {
+    Policy.check(page >= 0 && page <= 100000, "PAGE_INVALID");
+    String columns =
+        "b.id,b.created_at,b.deadline,b.status,b.recipient,b.sent_at,b.auto_send,b.mail_error";
+    if (storeId != null)
+      return db.queryForList(
+          "SELECT "
+              + columns
+              + ",t.status AS collection_status,t.error_code AS"
+              + " collection_error,t.report_id,r.counter,r.collected_at FROM collection_batch b"
+              + " JOIN collection_task t ON t.batch_id=b.id LEFT JOIN report r ON r.id=t.report_id"
+              + " WHERE t.store_id=?"
+              + (sentOnly ? " AND b.status='SENT'" : "")
+              + " ORDER BY b.created_at DESC,b.id DESC LIMIT 25 OFFSET ?",
+          storeId,
+          page * 25);
     return db.queryForList(
-        "SELECT id,created_at,deadline,status,recipient,sent_at,auto_send,mail_error FROM"
-            + " collection_batch ORDER BY created_at DESC LIMIT 50");
+        "SELECT "
+            + columns
+            + " FROM collection_batch b"
+            + (sentOnly ? " WHERE b.status='SENT'" : "")
+            + " ORDER BY "
+            + (sentOnly ? "b.sent_at" : "b.created_at")
+            + " DESC,b.id DESC LIMIT 25 OFFSET ?",
+        page * 25);
   }
 
   @GetMapping("/batches/{id}")

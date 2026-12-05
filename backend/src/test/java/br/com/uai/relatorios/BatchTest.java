@@ -72,9 +72,44 @@ class BatchTest {
   @Test
   void smtpStatusRequiresAdminAndNeverReturnsCredentials() throws Exception {
     http.perform(get("/api/mail/status")).andExpect(status().isUnauthorized());
-    http.perform(get("/api/mail/status").with(user("reader").roles("READ"))).andExpect(status().isForbidden());
+    http.perform(get("/api/mail/status").with(user("reader").roles("READ")))
+        .andExpect(status().isForbidden());
     http.perform(get("/api/mail/status").with(user("admin").roles("ADMIN")))
-      .andExpect(status().isOk()).andExpect(content().json("{\"enabled\":false}",true));
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"enabled\":false}", true));
+  }
+
+  @Test
+  void sentFeedFiltersBeforePaginationAndStoreHistoryIncludesFailures() throws Exception {
+    setup();
+    UUID old = batch();
+    db.update(
+        "UPDATE collection_batch SET status='SENT',sent_at=now()-interval '1"
+            + " day',created_at=now()-interval '2 days' WHERE id=?",
+        old);
+    db.update(
+        "UPDATE collection_task SET status='FAILED',error_code='CAPTURE_FAILED' WHERE batch_id=?",
+        old);
+    for (int i = 0; i < 30; i++)
+      db.update(
+          "INSERT INTO collection_batch(id,deadline,requested_by,status)"
+              + " VALUES(?,now(),'test','READY')",
+          UUID.randomUUID());
+    var sent = batches.list(true, null, 0);
+    assertEquals(1, sent.size());
+    assertEquals(old, sent.getFirst().get("id"));
+    var history = batches.list(false, store, 0);
+    assertEquals(1, history.size());
+    assertEquals("FAILED", history.getFirst().get("collection_status"));
+    assertTrue(batches.list(false, UUID.randomUUID(), 0).isEmpty());
+    assertEquals(25, batches.list(false, null, 0).size());
+    assertEquals(6, batches.list(false, null, 1).size());
+    http.perform(get("/api/batches?sentOnly=true")).andExpect(status().isUnauthorized());
+    http.perform(get("/api/batches?storeId=" + store).with(user("reader").roles("READ")))
+        .andExpect(status().isForbidden());
+    http.perform(get("/api/batches?page=-1").with(user("admin").roles("ADMIN")))
+        .andExpect(status().isBadRequest());
+    assertEquals(31, db.queryForObject("SELECT count(*) FROM collection_batch", Integer.class));
   }
 
   @Test
@@ -248,22 +283,36 @@ class BatchTest {
     assertEquals("UNKNOWN", enabled.detail(b).get("status"));
     org.mockito.Mockito.verify(sender, org.mockito.Mockito.times(1)).createMimeMessage();
   }
+
   @Test
   void concurrentClaimsReturnOnlyOneTask() throws Exception {
-    setup(); batch();
-    try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
-      var a=executor.submit(()->batches.claim(auth));
-      var b=executor.submit(()->batches.claim(auth));
-      assertEquals(1,(a.get().isEmpty()?0:1)+(b.get().isEmpty()?0:1));
+    setup();
+    batch();
+    try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var a = executor.submit(() -> batches.claim(auth));
+      var b = executor.submit(() -> batches.claim(auth));
+      assertEquals(1, (a.get().isEmpty() ? 0 : 1) + (b.get().isEmpty() ? 0 : 1));
     }
   }
+
   @Test
   void claimWireContract() throws Exception {
-    setup(); batch();
-    var response=http.perform(post("/api/collector/tasks/claim").header("Authorization",auth)).andExpect(status().isOk()).andReturn();
-    var tree=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString());
-    System.out.println("CLAIM_WIRE deadline_type="+tree.get("deadline").getNodeType()+" id_type="+tree.get("id").getNodeType());
-    assertTrue(tree.get("deadline").isTextual(),"The Windows client expects an ISO timestamp string");
+    setup();
+    batch();
+    var response =
+        http.perform(post("/api/collector/tasks/claim").header("Authorization", auth))
+            .andExpect(status().isOk())
+            .andReturn();
+    var tree =
+        new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(response.getResponse().getContentAsString());
+    System.out.println(
+        "CLAIM_WIRE deadline_type="
+            + tree.get("deadline").getNodeType()
+            + " id_type="
+            + tree.get("id").getNodeType());
+    assertTrue(
+        tree.get("deadline").isTextual(), "The Windows client expects an ISO timestamp string");
     java.time.OffsetDateTime.parse(tree.get("deadline").asText());
   }
 }

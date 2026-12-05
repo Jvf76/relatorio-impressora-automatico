@@ -42,8 +42,13 @@ sealed class MainForm : Form
         MinimumSize = new Size(620, 500);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10);
-        Icon = SystemIcons.Application;
+        Icon = Brand.TrayIcon();
+        var logo = Brand.Logo();
+        var heading = new Panel {Dock=DockStyle.Top,Height=100,Padding=new Padding(24,16,24,16),BackColor=Color.White};
+        heading.Controls.Add(new Label {Text="Uai Relatórios de Impressoras",AutoSize=false,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(16,0,0,0),Font=new Font("Segoe UI",14,FontStyle.Bold)});
+        heading.Controls.Add(new PictureBox {Image=logo,SizeMode=PictureBoxSizeMode.Zoom,Dock=DockStyle.Left,Width=68,AccessibleName="Uai Telecom"});
         Controls.Add(content);
+        Controls.Add(heading);
         delivery = new LocalDelivery(journal, new SmtpReportMail(), CaptureReport, () => DateTimeOffset.UtcNow);
         tray = new NotifyIcon { Icon = Icon, Text = "Uai Relatórios", Visible = true };
         var menu = new ContextMenuStrip();
@@ -52,17 +57,24 @@ sealed class MainForm : Form
         menu.Items.Add("Sair", null, (_, _) => { if (MessageBox.Show("A coleta e o envio ficarão pausados até abrir o aplicativo novamente. Sair?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) { quitting = true; Close(); } });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Open();
-        FormClosing += (_, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
-        FormClosed += (_, _) => { timer.Stop(); tray.Dispose(); central.Dispose(); };
-        Shown += async (_, _) => { try { if (Central.Configured) { CentralHome(); if (background) Hide(); await Safe(CheckSchedule); } else if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); ConfigureCentral(); } else ConfigureCentral(); } catch { SetStatus("Não foi possível ler a configuração protegida. Os dados foram preservados; procure a TI."); content.Controls.Add(status); } };
+        Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) MinimizeToTray(); };
+        FormClosing += (_, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; MinimizeToTray(); } };
+        FormClosed += (_, _) => { timer.Stop(); tray.Dispose(); central.Dispose(); logo.Dispose(); Icon?.Dispose(); };
+        Shown += async (_, _) => { try { if (Central.Configured) { CentralHome(); if (background && !Central.NeedsEnrollment) MinimizeToTray(); await Safe(CheckSchedule); } else if (File.Exists(State.SettingsPath)) { settings = State.Load<Settings>(State.SettingsPath); ConfigureCentral(); } else ConfigureCentral(); } catch { SetStatus("Não foi possível ler a configuração protegida. Os dados foram preservados; procure a TI."); content.Controls.Add(status); } };
         timer.Interval = 30000 + Random.Shared.Next(5000);
         timer.Tick += async (_, _) => { if (!busy && DateTimeOffset.UtcNow >= retry) await Safe(CheckSchedule); };
         timer.Start();
     }
+    void MinimizeToTray()
+    {
+        ShowInTaskbar = false;
+        Hide();
+    }
     void Open()
     {
-        Show();
         WindowState = FormWindowState.Normal;
+        ShowInTaskbar = true;
+        Show();
         Activate();
     }
     void SetStatus(string text)

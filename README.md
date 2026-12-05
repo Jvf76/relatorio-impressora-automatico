@@ -8,10 +8,13 @@ Suporte em https://relatorioimpressoras.uaitelecom.com.br.
 1. Entre no painel com a conta administrativa.
 2. Cadastre loja, modelo exato e série.
 3. Gere a autorização de vínculo da loja (uso único, validade de 10 minutos).
-4. Instale o LAB 0.3.2 no Windows autorizado. Informe IP da impressora e autorização.
-5. Mantenha o coletor executando na bandeja; ele inicia ao login do usuário.
+4. Instale o LAB 0.3.3 no Windows autorizado. Informe IP da impressora e autorização.
+5. Mantenha o coletor executando na bandeja; minimizar ou fechar a janela não
+   encerra a coleta. Ele inicia ao login do usuário que instalou o aplicativo.
 6. No painel, clique em **Coletar todas as lojas agora**. Aguarde os resultados
-   por até cinco minutos; depois baixe o PDF consolidado.
+   por até cinco minutos; depois baixe o PDF consolidado. Na tela principal aparecem
+   apenas os envios aceitos pelo SMTP. Em cada loja, use **Gerenciar → Histórico de
+   coletas** para consultar tentativas, resultados e falhas.
 7. Para escolher um horário, use **Gerenciar → Agendar coleta** na loja. Informe
    dia do mês, hora e minutos de Brasília. Repete mensalmente; sábado e domingo
    passam para a segunda-feira seguinte. Informe o destinatário do relatório automático

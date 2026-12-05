@@ -52,6 +52,7 @@ async function api(path: string, method = "GET", data?: unknown) {
 const date = (s: string | null) =>
   s ? new Date(s).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Sem coleta";
 function App() {
+  const [historyStore,setHistoryStore]=useState<Store|null>(null);
   const [schedule, setSchedule] = useState<Store | null>(null);
   const [user, setUser] = useState(false),
     [error, setError] = useState(""),
@@ -293,6 +294,7 @@ function App() {
                           <summary>Gerenciar</summary>
                           <div className="actions">
                             <button onClick={() => setSchedule(s)}>Agendar coleta</button>
+                            <button onClick={()=>setHistoryStore(s)}>Histórico de coletas</button>
                             <button onClick={() => setEdit(s)}>
                               Configurar
                             </button>
@@ -305,7 +307,7 @@ function App() {
                                 )
                               }
                             >
-                              Relatórios
+                              PDFs coletados
                             </button>
                             <button
                               disabled={busy || s.revoked === false}
@@ -473,6 +475,7 @@ function App() {
             </section>
           </div>
         )}
+        {historyStore&&<div className="overlay"><section className="dialog printer-history" role="dialog" aria-modal="true" aria-label="Histórico de coletas"><button type="button" className="quiet" onClick={()=>setHistoryStore(null)}>Fechar histórico</button><Batches api={api} storeId={historyStore.id} storeName={historyStore.name}/></section></div>}
         {reports && (
           <div className="overlay">
             <section
