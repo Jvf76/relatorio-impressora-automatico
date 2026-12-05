@@ -39,6 +39,11 @@ public class Batches {
     this.from = from;
   }
 
+  @GetMapping("/mail/status")
+  public Map<String, Object> mailStatus() {
+    return Map.of("enabled", mailEnabled && !from.isBlank());
+  }
+
   @PostMapping("/batches")
   public Map<String, Object> create(Principal user) {
     return tx.execute(

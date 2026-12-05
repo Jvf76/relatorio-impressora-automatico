@@ -282,3 +282,5 @@ a {
 .batch-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .batch-dialog-header h3 { margin: 0; }
 .batch-dialog input[type="checkbox"] { display: inline-block; width: auto; margin-right: 8px; }
+
+.collection-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 24px; }

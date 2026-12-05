@@ -6,6 +6,8 @@ export function Batches({api}:{api:(path:string,method?:string,data?:unknown)=>P
  const [items,setItems]=useState<Batch[]>([]),[selected,setSelected]=useState<Batch|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[recipient,setRecipient]=useState(''),[confirmed,setConfirmed]=useState(false);
  const [detailId,setDetailId]=useState<string|null>(null),[loadError,setLoadError]=useState('');
  const dialog=useRef<HTMLDialogElement>(null);
+ const [mailEnabled,setMailEnabled]=useState<boolean|null>(null);
+ useEffect(()=>{let live=true;api('mail/status').then(s=>{if(live)setMailEnabled(s.enabled)}).catch(()=>{if(live)setMailEnabled(null)});return()=>{live=false}},[]);
  function openDetail(id:string){setSelected(null);setError('');setLoadError('');setConfirmed(false);setRecipient('');setDetailId(id);}
  function closeDetail(){dialog.current?.close();setDetailId(null);setSelected(null);}
  useEffect(()=>{if(detailId)dialog.current?.showModal();},[detailId]);
@@ -27,7 +29,7 @@ export function Batches({api}:{api:(path:string,method?:string,data?:unknown)=>P
  return <section aria-label="Coletas consolidadas">
   <h2>Coletas e PDF consolidado</h2>
   <p>A coleta aguarda até 5 minutos. PCs desligados ou sem coletor aparecem sem leitura; nenhum contador antigo é substituído por uma leitura atual.</p>
-  <button disabled={busy||items.some(b=>b.status==='COLLECTING')} onClick={()=>void action(async()=>{const b=await api('batches','POST');openDetail(b.id);await refresh();})}>Coletar todas as lojas agora</button>
+  <div className="collection-toolbar"><button disabled={busy||items.some(b=>b.status==='COLLECTING')} onClick={()=>void action(async()=>{const b=await api('batches','POST');openDetail(b.id);await refresh();})}>Coletar todas as lojas agora</button></div>
   {!detailId&&(error||loadError)&&<p role="alert" className="error">{error||loadError}</p>}
   {items.length===0?<p>Nenhuma coleta solicitada.</p>:<div className="table"><table><thead><tr><th>Solicitação</th><th>Estado</th><th>Destinatário</th><th>Ação</th></tr></thead><tbody>{items.map(b=><tr key={b.id}><td>{new Date(b.created_at).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo'})}</td><td>{labels[b.status]||b.status}</td><td>{b.recipient||'Não enviado'}</td><td><button disabled={busy} onClick={()=>openDetail(b.id)}>Ver coleta</button></td></tr>)}</tbody></table></div>}
   {detailId&&<dialog ref={dialog} className="batch-dialog" aria-labelledby="batch-detail-title" onCancel={e=>{e.preventDefault();closeDetail();}}>
@@ -36,7 +38,7 @@ export function Batches({api}:{api:(path:string,method?:string,data?:unknown)=>P
    {!selected&&!loadError&&<p role="status">Carregando coleta…</p>}
    {selected&&<article><p>{labels[selected.status]} · Prazo: {new Date(selected.deadline).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo'})}</p><div className="table"><table><thead><tr><th>Loja</th><th>Impressora</th><th>Estado</th><th>Contador</th><th>Coletado em</th></tr></thead><tbody>{selected.tasks?.map(t=><tr key={t.id}><td>{t.store_name}</td><td>{t.model}<br/>{t.serial}</td><td>{labels[t.status]}{t.warning?' — conferir contador':''}</td><td>{t.counter==null?'—':t.counter.toLocaleString('pt-BR')}</td><td>{t.collected_at?new Date(t.collected_at).toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo'}):'Sem leitura'}</td></tr>)}</tbody></table></div>
    {selected.status!=='COLLECTING'&&<p><a href={'/api/batches/'+selected.id+'/pdf'}>Baixar PDF consolidado</a></p>}
-   {selected.status==='READY'&&<form onSubmit={e=>{e.preventDefault();if(!confirm('Enviar um único PDF para '+recipient+'?'))return;void action(async()=>{await api('batches/'+selected.id+'/send','POST',{recipient,confirmIncomplete:confirmed});await refresh(selected.id);});}}><label>E-mail destinatário<input type="email" required maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Autorizo enviar mesmo com lojas sem leitura ou alertas, identificados no PDF.</label><button disabled={busy}>Enviar PDF por e-mail</button><p>O SMTP precisa estar configurado pela TI no servidor. O aplicativo das lojas não envia este e-mail.</p></form>}
+   {selected.status==='READY'&&<form onSubmit={e=>{e.preventDefault();if(!confirm('Enviar um único PDF para '+recipient+'?'))return;void action(async()=>{await api('batches/'+selected.id+'/send','POST',{recipient,confirmIncomplete:confirmed});await refresh(selected.id);});}}><label>E-mail destinatário<input type="email" required maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Autorizo enviar mesmo com lojas sem leitura ou alertas, identificados no PDF.</label><button disabled={busy || mailEnabled !== true}>Enviar PDF por e-mail</button><p role="status">{mailEnabled === true ? "Envio pelo servidor central habilitado. Confira o destinatário antes de enviar." : mailEnabled === false ? "Envio por e-mail desabilitado. A TI precisa configurar a conta SMTP na VM; não é necessário atualizar o app das lojas." : "Não foi possível confirmar a configuração de e-mail. Atualize a página ou consulte a TI."}</p></form>}
   </article>}</dialog>}
  </section>;
 }

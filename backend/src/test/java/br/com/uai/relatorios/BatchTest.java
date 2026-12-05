@@ -70,6 +70,14 @@ class BatchTest {
   }
 
   @Test
+  void smtpStatusRequiresAdminAndNeverReturnsCredentials() throws Exception {
+    http.perform(get("/api/mail/status")).andExpect(status().isUnauthorized());
+    http.perform(get("/api/mail/status").with(user("reader").roles("READ"))).andExpect(status().isForbidden());
+    http.perform(get("/api/mail/status").with(user("admin").roles("ADMIN")))
+      .andExpect(status().isOk()).andExpect(content().json("{\"enabled\":false}",true));
+  }
+
+  @Test
   void completeIdempotentAndConsolidated() throws Exception {
     setup();
     UUID b = batch();
