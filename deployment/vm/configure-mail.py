@@ -30,19 +30,26 @@ lines=[line for line in p.read_text().splitlines() if line.split('=',1)[0] not i
 def quote(v):return '"'+v.replace('\\','\\\\').replace('"','\\"')+'"'
 lines+=['SMTP_HOST=mx1.uaitelecom.com.br','SMTP_PORT=587','SMTP_USER='+quote(user),'SMTP_PASSWORD='+quote(password),'MAIL_FROM='+quote(user),'MAIL_ENABLED=true','UAI_LEGACY_MAIL_ENABLED=false']
 temp=p.with_name('server.env.smtp-new')
+temp_created=False
+stage='WRITE_ENV'
 try:
- with temp.open('x',opener=lambda path,flags:os.open(path,flags,0o600)) as f:
+ with open(temp,'x',opener=lambda path,flags:os.open(path,flags,0o600)) as f:
+  temp_created=True
   f.write('\n'.join(lines)+'\n');f.flush();os.fsync(f.fileno())
+ stage='REPLACE_ENV'
  os.replace(temp,p)
+ stage='RESTART_SERVICE'
  subprocess.run(['systemctl','restart','uai-printers'],check=True)
+ stage='CHECK_API'
  for _ in range(60):
   if subprocess.run(['curl','--noproxy','*','--fail','--silent','http://127.0.0.1:18081/api/csrf'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0:break
   time.sleep(1)
  else:raise RuntimeError('API_NOT_READY')
-except Exception:
+except Exception as e:
+ print('SMTP_APPLY_FAILED stage='+stage+' type='+type(e).__name__+' errno='+str(getattr(e,'errno',None)))
  shutil.copy2(backup/'server.env',p)
  subprocess.run(['systemctl','restart','uai-printers'],check=False)
  raise SystemExit('Falha ao aplicar SMTP. Configuração anterior restaurada; consulte a TI.')
 finally:
- if temp.exists():temp.unlink()
+ if temp_created and temp.exists():temp.unlink()
 print('SMTP configurado e API disponível. Nenhuma mensagem de teste enviada; valide depois pelo painel.')
