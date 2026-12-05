@@ -39,6 +39,13 @@ static class CentralTests {
    if(State.Load<CentralConfig>(Central.ConfigPath)!=active)throw new Exception("Relink changed credential");
    await c.Tick(Capture,_=>{});
    if(transport.Captures!=1||transport.Results!=2||transport.Activations!=1)throw new Exception("Must retry same report without recapture or reactivation");
+   Central.ChangePrinter("192.168.30.201");
+   var changed=State.Load<CentralConfig>(Central.ConfigPath);
+   if(changed.Printer!="192.168.30.201" || changed with {Printer=active.Printer} != active)throw new Exception("IP edit changed identity");
+   foreach(var invalid in new[]{"8.8.8.8","http://192.168.30.200","bad","127.0.0.1"}) {
+    try{Central.ChangePrinter(invalid);throw new Exception("Invalid IP accepted");}catch(CaptureFailure){}
+   }
+   Central.ChangePrinter(active.Printer);
    transport.Unavailable=true;try{await c.Tick(Capture,_=>{});throw new Exception("Expected unavailable");}catch(HttpRequestException){}
    if(State.Load<CentralConfig>(Central.ConfigPath)!=active)throw new Exception("Offline must preserve credential");
    foreach(string code in new[]{"ACTIVATION_INVALID","ACTIVATION_EXPIRED","ACTIVATION_USED","ACTIVATION_REVOKED","RATE_LIMIT"}) {

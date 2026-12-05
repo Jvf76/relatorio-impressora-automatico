@@ -116,9 +116,22 @@ sealed class MainForm : Form
         p.Controls.Add(new Label { Text = "Versão " + State.Version + " LAB", AutoSize = true });
         p.Controls.Add(status);
         SetStatus("Conectando ao servidor…");
+        p.Controls.Add(new Label { Text = "IP da impressora: " + Central.PrinterAddress, AutoSize = true });
+        p.Controls.Add(Button("Configurar IP da impressora", () => { ConfigurePrinterAddress(); return Task.CompletedTask; }));
         p.Controls.Add(Button("Verificar conexão", CheckSchedule));
         if (Central.NeedsEnrollment)
             p.Controls.Add(Button("Corrigir autorização de vínculo", () => { ConfigureCentral(); return Task.CompletedTask; }));
+    }
+    void ConfigurePrinterAddress()
+    {
+        var p=Column();
+        p.Controls.Add(new Label {Text="IP da impressora",AutoSize=true});
+        var ip=new TextBox {Width=500,Text=Central.PrinterAddress};
+        p.Controls.Add(ip);
+        p.Controls.Add(new Label {Text="Alterar o IP mantém o vínculo com a loja. A série e o modelo continuarão sendo verificados em cada coleta.",AutoSize=true,MaximumSize=new Size(540,0)});
+        p.Controls.Add(Button("Salvar IP",()=>{Central.ChangePrinter(ip.Text.Trim());CentralHome();SetStatus("IP salvo. O vínculo foi preservado.");return Task.CompletedTask;}));
+        p.Controls.Add(Button("Voltar",()=>{CentralHome();return Task.CompletedTask;}));
+        p.Controls.Add(status);
     }
     void ConfigureCentral()
     {
@@ -129,7 +142,7 @@ sealed class MainForm : Form
         p.Controls.Add(new Label { Text = "IP da impressora", AutoSize = true });
         var ip = new TextBox { Width = 500, Text = settings?.Printer ?? "" };
         p.Controls.Add(ip);
-        p.Controls.Add(new Label { Text = "Autorização de vínculo (informada pela TI)", AutoSize = true });
+        p.Controls.Add(new Label { Text = "Token de ativação (gerado no painel)", AutoSize = true });
         var token = new TextBox { Width = 500, UseSystemPasswordChar = true, MaxLength = 100 };
         p.Controls.Add(token);
         p.Controls.Add(Button("Vincular ao painel", async () =>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { CollectionSchedule } from "./CollectionSchedule";
 import { Batches } from "./Batches";
 type Store = {
   id: string;
@@ -13,6 +14,7 @@ type Store = {
   send_hour: number;
   send_minute: number;
   max_age_hours: number;
+  next_collection_at?: string | null;
   last_seen: string | null;
   counter: number | null;
   collected_at: string | null;
@@ -35,7 +37,7 @@ async function api(path: string, method = "GET", data?: unknown) {
   });
   if (!r.ok) {
     const code=await r.clone().json().then(b=>b.code).catch(()=>null);
-    const messages:Record<string,string>={REVOKE_EXISTING_COLLECTOR_FIRST:'Esta loja já possui um coletor ativado. Não é necessário gerar outro código. Use Verificar conexão no aplicativo; não revogue para corrigir uma falha de coleta.',MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
+    const messages:Record<string,string>={SCHEDULE_DATE_INVALID:"Escolha uma data e horário futuros, até um ano à frente (Brasília).",SCHEDULE_MINUTE_REQUIRED:"Informe hora e minutos, sem segundos.",REVOKE_EXISTING_COLLECTOR_FIRST:'Esta loja já possui um coletor ativado. Não é necessário gerar outro código. Use Verificar conexão no aplicativo; não revogue para corrigir uma falha de coleta.',MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
     if(messages[code]) throw Error(messages[code]);
     throw Error(
       r.status === 401
@@ -48,8 +50,9 @@ async function api(path: string, method = "GET", data?: unknown) {
     : r.text().then((t) => (t ? JSON.parse(t) : null));
 }
 const date = (s: string | null) =>
-  s ? new Date(s).toLocaleString("pt-BR") : "Sem coleta";
+  s ? new Date(s).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Sem coleta";
 function App() {
+  const [schedule, setSchedule] = useState<Store | null>(null);
   const [user, setUser] = useState(false),
     [error, setError] = useState(""),
     [stores, setStores] = useState<Store[]>([]),
@@ -250,7 +253,7 @@ function App() {
                     <th>Coletor</th>
                     <th>Contador</th>
                     <th>Última leitura</th>
-                    <th>Envio mensal</th>
+                    <th>Próxima coleta (Brasília)</th>
                     <th>Ações</th>
                   </tr>
                 </thead>
@@ -283,14 +286,13 @@ function App() {
                       </td>
                       <td>{date(s.collected_at)}</td>
                       <td>
-                        {s.enabled
-                          ? `Dia ${s.send_day}, ${String(s.send_hour).padStart(2,"0")}:${String(s.send_minute ?? 0).padStart(2,"0")}`
-                          : "Desativado"}
+                        {s.next_collection_at ? new Date(s.next_collection_at).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Sem agendamento"}
                       </td>
                       <td>
                         <details>
                           <summary>Gerenciar</summary>
                           <div className="actions">
+                            <button onClick={() => setSchedule(s)}>Agendar coleta</button>
                             <button onClick={() => setEdit(s)}>
                               Configurar
                             </button>
@@ -397,10 +399,10 @@ function App() {
                         serial: f.get("serial"),
                         recipient: f.get("recipient"),
                         enabled: false,
-                        day: Number(f.get("day")),
-                        hour: Number(f.get("hour")),
-                        minute: Number(f.get("minute")),
-                        maxAgeHours: Number(f.get("age")),
+                        day: (edit as Store).send_day ?? 1,
+                        hour: (edit as Store).send_hour ?? 9,
+                        minute: (edit as Store).send_minute ?? 0,
+                        maxAgeHours: (edit as Store).max_age_hours ?? 72,
                       },
                     );
                     setEdit(null);
@@ -424,47 +426,7 @@ function App() {
                     />
                   </label>
                 ))}
-                <div className="columns">
-                  <label>
-                    Dia (1–28)
-                    <input
-                      name="day"
-                      type="number"
-                      min="1"
-                      max="28"
-                      defaultValue={(edit as Store).send_day ?? 1}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Hora (Brasília)
-                    <input
-                      name="hour"
-                      type="number"
-                      min="0"
-                      max="23"
-                      defaultValue={(edit as Store).send_hour ?? 9}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Minutos
-                    <input name="minute" type="number" min="0" max="59"
-                      defaultValue={(edit as Store).send_minute ?? 0} required />
-                  </label>
-                  <label>
-                    Leitura até (horas)
-                    <input
-                      name="age"
-                      type="number"
-                      min="1"
-                      max="168"
-                      defaultValue={(edit as Store).max_age_hours ?? 72}
-                      required
-                    />
-                  </label>
-                </div>
-                <p>Envio mensal individual desativado nesta prova. Use a coleta consolidada no painel.</p>
+                <p>Depois de salvar, use Gerenciar → Agendar coleta para escolher data e horário.</p>
                 <button disabled={busy}>Salvar</button>
                 <button
                   type="button"
@@ -477,6 +439,7 @@ function App() {
             </section>
           </div>
         )}
+        {schedule && <CollectionSchedule store={schedule} api={api} close={()=>setSchedule(null)} changed={load}/> }
         {activation && (
           <div className="overlay">
             <section

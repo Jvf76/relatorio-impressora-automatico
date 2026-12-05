@@ -6,13 +6,15 @@ Suporte em https://relatorioimpressoras.uaitelecom.com.br.
 ## Uso do laboratório central
 
 1. Entre no painel com a conta administrativa.
-2. Cadastre loja, modelo exato e série. Não habilite agendamento mensal nesta prova.
+2. Cadastre loja, modelo exato e série.
 3. Gere a autorização de vínculo da loja (uso único, validade de 10 minutos).
-4. Instale o LAB 0.3.1 no Windows autorizado. Informe IP da impressora e autorização.
+4. Instale o LAB 0.3.2 no Windows autorizado. Informe IP da impressora e autorização.
 5. Mantenha o coletor executando na bandeja; ele inicia ao login do usuário.
 6. No painel, clique em **Coletar todas as lojas agora**. Aguarde os resultados
    por até cinco minutos; depois baixe o PDF consolidado.
-7. Confira dados e destinatário antes de enviar. SMTP precisa estar configurado
+7. Para escolher um horário, use **Gerenciar → Agendar coleta** na loja. Informe
+   data, hora e minutos de Brasília. É uma execução única, sem intervalo ou repetição.
+8. Confira dados e destinatário antes de enviar. SMTP precisa estar configurado
    pela TI no servidor; o instalador não leva senha de e-mail.
 
 O relatório é um único PDF, com quantas páginas forem necessárias. Leituras
@@ -75,4 +77,5 @@ dados. Não copie arquivos .bin entre computadores.
 
 Detalhes do fluxo, endpoints, equipamentos de referência e limitações:
 [coleta central](docs/coleta-central.md). O modo local 0.2.1 permanece documentado
-em [modo local](docs/modo-local.md). A nova integração ainda exige prova Windows.
+em [modo local](docs/modo-local.md). A coleta central já foi confirmada em Windows; o novo agendamento e a troca de IP
+ainda precisam de validação no equipamento real.

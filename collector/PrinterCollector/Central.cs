@@ -67,6 +67,18 @@ sealed class Central : IDisposable
             Token = token
         });
     }
+    public static string PrinterAddress => State.Load<CentralConfig>(ConfigPath).Printer;
+    public static void ChangePrinter(string printer)
+    {
+        if (!System.Net.IPAddress.TryParse(printer, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            throw new CaptureFailure("PRINTER_IP_INVALID", "Informe somente o IP local da impressora, por exemplo 192.168.30.200.");
+        var b=ip.GetAddressBytes();
+        if (!(b[0]==10 || (b[0]==172 && b[1]>=16 && b[1]<=31) || (b[0]==192 && b[1]==168)))
+            throw new CaptureFailure("PRINTER_IP_INVALID", "Informe o IP da impressora na rede local.");
+        var c=State.Load<CentralConfig>(ConfigPath);
+        State.Save(ConfigPath,c with {Printer=ip.ToString()});
+        State.Log("PRINTER_ADDRESS_CHANGED");
+    }
     string stage = "IDLE";
     public async Task Tick(Func<Settings, Task<Reading>> capture, Action<string> status)
     {

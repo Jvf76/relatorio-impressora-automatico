@@ -21,10 +21,10 @@ try{
  await page.getByLabel('Nome da loja',{exact:true}).fill('Loja sintética');
  await page.getByLabel('Modelo exato',{exact:true}).fill('Lexmark MX511de');
  await page.getByLabel('Número de série',{exact:true}).fill('TEST');
- await page.getByLabel('Minutos',{exact:true}).fill('30');
+ assert.equal(await page.getByLabel('Leitura até (horas)').count(),0);
  await page.getByRole('button',{name:'Salvar',exact:true}).click();
  await page.getByRole('dialog').waitFor({state:'hidden'});
- assert.equal(savedStore.minute,30);
+ assert.equal(savedStore.minute,0);
  await page.getByRole('button',{name:'Coletar todas as lojas agora'}).click();
  await page.getByRole('link',{name:'Baixar PDF consolidado'}).waitFor();
  assert.equal(await page.getByText('Loja sintética',{exact:true}).count(),1);
@@ -55,6 +55,14 @@ try{
  await page.route('**/api/stores*',route=>route.fulfill({contentType:'application/json',body:JSON.stringify([{id:'linked-store',name:'Loja vinculada',printer_model:'Lexmark MX511de',printer_serial:'TEST',enabled:false,send_day:1,send_hour:9,send_minute:0,last_seen:new Date().toISOString(),counter:null,collected_at:null,revoked:false}])}));
  await page.reload();await page.getByText('Gerenciar',{exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Coletor já vinculado'}).isDisabled(),true);
+ await page.unroute('**/api/stores*');
+ let scheduleBody;
+ await page.route('**/api/stores/linked-store/schedule',async route=>{if(route.request().method()==='POST')scheduleBody=route.request().postDataJSON();await route.fulfill({contentType:'application/json',body:JSON.stringify(route.request().method()==='GET'?[]:{id:'schedule'})})});
+ await page.getByRole('button',{name:'Agendar coleta',exact:true}).click();
+ await page.getByLabel('Data e horário da coleta (Brasília)').fill('2026-12-20T14:37');
+ await page.getByRole('button',{name:'Salvar agendamento'}).click();
+ await page.getByRole('dialog').waitFor({state:'hidden'});
+ assert.equal(scheduleBody.localTime,'2026-12-20T14:37');
  assert.deepEqual(errors,[]);
  console.log('Browser UI passed: request, minutes form, 50-row view button, immediate loading, visible dialog, API failure, Escape, mobile, PDF link and disabled SMTP; mocked API only.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

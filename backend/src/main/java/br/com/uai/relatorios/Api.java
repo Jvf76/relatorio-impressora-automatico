@@ -45,7 +45,7 @@ public class Api {
   public List<Map<String, Object>> stores(@RequestParam(defaultValue = "0") int page) {
     Policy.check(page >= 0 && page <= 100000, "PAGE_INVALID");
     return db.queryForList(
-        "SELECT s.*,c.last_seen,c.version,c.revoked,r.counter,r.collected_at,r.warning FROM store s"
+        "SELECT s.*,(SELECT min(run_at) FROM collection_schedule WHERE store_id=s.id AND status='SCHEDULED') AS next_collection_at,c.last_seen,c.version,c.revoked,r.counter,r.collected_at,r.warning FROM store s"
             + " LEFT JOIN collector c ON c.store_id=s.id LEFT JOIN LATERAL(SELECT"
             + " counter,collected_at,warning FROM report WHERE store_id=s.id ORDER BY collected_at"
             + " DESC LIMIT 1) r ON true ORDER BY s.name,s.id LIMIT 25 OFFSET ?",
