@@ -45,8 +45,10 @@ public class Api {
   public List<Map<String, Object>> stores(@RequestParam(defaultValue = "0") int page) {
     Policy.check(page >= 0 && page <= 100000, "PAGE_INVALID");
     return db.queryForList(
-        "SELECT s.*,(SELECT min(run_at) FROM collection_schedule WHERE store_id=s.id AND status='SCHEDULED') AS next_collection_at,c.last_seen,c.version,c.revoked,r.counter,r.collected_at,r.warning FROM store s"
-            + " LEFT JOIN collector c ON c.store_id=s.id LEFT JOIN LATERAL(SELECT"
+        "SELECT s.*,(SELECT min(run_at) FROM collection_schedule WHERE store_id=s.id AND"
+            + " status='SCHEDULED') AS"
+            + " next_collection_at,c.last_seen,c.version,c.revoked,r.counter,r.collected_at,r.warning"
+            + " FROM store s LEFT JOIN collector c ON c.store_id=s.id LEFT JOIN LATERAL(SELECT"
             + " counter,collected_at,warning FROM report WHERE store_id=s.id ORDER BY collected_at"
             + " DESC LIMIT 1) r ON true ORDER BY s.name,s.id LIMIT 25 OFFSET ?",
         page * 25);
@@ -57,7 +59,9 @@ public class Api {
     UUID id = UUID.randomUUID();
     validate(s);
     db.update(
-        "INSERT INTO store(id,name,printer_model,printer_serial,recipient,enabled,send_day,send_hour,send_minute,max_age_hours) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO"
+            + " store(id,name,printer_model,printer_serial,recipient,enabled,send_day,send_hour,send_minute,max_age_hours)"
+            + " VALUES(?,?,?,?,?,?,?,?,?,?)",
         id,
         s.name,
         s.model,
@@ -87,7 +91,7 @@ public class Api {
                 s.enabled,
                 s.day,
                 s.hour,
-        s.minute,
+                s.minute,
                 s.maxAgeHours,
                 id)
             == 1,
@@ -143,12 +147,15 @@ public class Api {
   public Map<String, Object> enrollment(@Valid @RequestBody Enrollment e) {
     Policy.check(e.secret != null, "PROOF_REQUIRED");
     var rows =
-        db.queryForList(
-            "SELECT * FROM activation WHERE token_hash=? FOR UPDATE", Policy.hash(e.token));
+        db.queryForList("SELECT store_id FROM activation WHERE token_hash=?", Policy.hash(e.token));
     Policy.check(rows.size() == 1, "ACTIVATION_INVALID");
-    var a = rows.getFirst();
+    UUID store = (UUID) rows.getFirst().get("store_id");
+    // Every credential mutation locks the store before activation/collector rows.
+    db.queryForMap("SELECT id FROM store WHERE id=? FOR UPDATE", store);
+    var a =
+        db.queryForMap(
+            "SELECT * FROM activation WHERE token_hash=? FOR UPDATE", Policy.hash(e.token));
     Policy.check(!(Boolean) a.get("revoked"), "ACTIVATION_REVOKED");
-    UUID store = (UUID) a.get("store_id");
     if (a.get("used_by") != null) {
       Policy.check(
           a.get("used_by").equals(e.installationId)
@@ -162,12 +169,11 @@ public class Api {
     Policy.check(
         ((java.sql.Timestamp) a.get("expires_at")).toInstant().isAfter(Instant.now()),
         "ACTIVATION_EXPIRED");
-    db.queryForMap("SELECT id FROM store WHERE id=? FOR UPDATE", store);
     var existing = db.queryForList("SELECT id,revoked FROM collector WHERE store_id=?", store);
     if (!existing.isEmpty()) {
       Policy.check((Boolean) existing.getFirst().get("revoked"), "COLLECTOR_ALREADY_ACTIVE");
       db.update(
-          "UPDATE collector SET credential_hash=?,revoked=false,version=NULL WHERE store_id=?",
+          "UPDATE collector SET credential_hash=?,revoked=false,version=NULL WHERE" + " store_id=?",
           Policy.hash(e.secret),
           store);
     } else
@@ -190,6 +196,17 @@ public class Api {
   }
 
   Map<String, Object> auth(String header) {
+    return auth(header, false);
+  }
+
+  Map<String, Object> authLocked(String header) {
+    // The initial read only identifies the store; it never authorizes a mutation.
+    var initial = auth(header);
+    db.queryForMap("SELECT id FROM store WHERE id=? FOR UPDATE", initial.get("store_id"));
+    return auth(header, true);
+  }
+
+  private Map<String, Object> auth(String header, boolean locked) {
     Policy.check(
         header != null && header.startsWith("Bearer ") && header.length() < 160,
         "DEVICE_UNAUTHORIZED");
@@ -203,8 +220,9 @@ public class Api {
     }
     var r =
         db.queryForList(
-            "SELECT c.*,s.printer_model,s.printer_serial,s.name AS store_name FROM collector c JOIN"
-                + " store s ON s.id=c.store_id WHERE c.id=?",
+            "SELECT c.*,s.printer_model,s.printer_serial,s.name AS store_name FROM"
+                + " collector c JOIN store s ON s.id=c.store_id WHERE c.id=?"
+                + (locked ? " FOR UPDATE OF c" : ""),
             id);
     Policy.check(
         r.size() == 1
@@ -218,7 +236,7 @@ public class Api {
   @Transactional
   public Map<String, Boolean> unregister(
       @RequestHeader(value = "Authorization", required = false) String h) {
-    var c = auth(h);
+    var c = authLocked(h);
     db.update("UPDATE collector SET revoked=true WHERE id=?", c.get("id"));
     db.update("UPDATE activation SET revoked=true WHERE store_id=?", c.get("store_id"));
     audit("COLLECTOR_UNINSTALLED", c.get("id"));
@@ -228,10 +246,11 @@ public class Api {
   record Heartbeat(@NotBlank @Size(max = 40) String version) {}
 
   @PostMapping("/collector/heartbeat")
+  @Transactional
   public Map<String, Object> heartbeat(
       @RequestHeader(value = "Authorization", required = false) String h,
       @Valid @RequestBody Heartbeat b) {
-    var c = auth(h);
+    var c = authLocked(h);
     rate(c.get("id"), "heartbeat", 180);
     db.update("UPDATE collector SET last_seen=now(),version=? WHERE id=?", b.version, c.get("id"));
     return Map.of(
@@ -259,8 +278,7 @@ public class Api {
   public Map<String, Object> report(
       @RequestHeader(value = "Authorization", required = false) String h,
       @Valid @RequestBody Report b) {
-    var c = auth(h);
-    db.queryForMap("SELECT id FROM collector WHERE id=? AND NOT revoked FOR UPDATE", c.get("id"));
+    var c = authLocked(h);
     rate(c.get("id"), "report", 60);
     Policy.check(
         c.get("printer_serial").equals(b.serial) && c.get("printer_model").equals(b.model),
@@ -283,8 +301,8 @@ public class Api {
     }
     var old =
         db.queryForList(
-            "SELECT counter FROM report WHERE store_id=? AND collected_at<=? ORDER BY collected_at"
-                + " DESC LIMIT 1",
+            "SELECT counter FROM report WHERE store_id=? AND collected_at<=? ORDER BY"
+                + " collected_at DESC LIMIT 1",
             c.get("store_id"),
             java.sql.Timestamp.from(b.collectedAt));
     String warning =
@@ -315,8 +333,8 @@ public class Api {
       @RequestParam UUID storeId, @RequestParam(defaultValue = "0") int page) {
     Policy.check(page >= 0 && page <= 100000, "PAGE_INVALID");
     return db.queryForList(
-        "SELECT id,collected_at,received_at,counter,warning,sha256 FROM report WHERE store_id=?"
-            + " ORDER BY collected_at DESC LIMIT 25 OFFSET ?",
+        "SELECT id,collected_at,received_at,counter,warning,sha256 FROM report WHERE"
+            + " store_id=? ORDER BY collected_at DESC LIMIT 25 OFFSET ?",
         storeId,
         page * 25);
   }
@@ -337,8 +355,8 @@ public class Api {
     Policy.check(confirmed, "CONFIRMATION_REQUIRED");
     Policy.check(
         db.update(
-                "UPDATE delivery SET status='PENDING',finished_at=NULL WHERE id=? AND"
-                    + " status='UNKNOWN'",
+                "UPDATE delivery SET status='PENDING',finished_at=NULL WHERE id=?"
+                    + " AND status='UNKNOWN'",
                 id)
             == 1,
         "DELIVERY_NOT_RETRYABLE");
@@ -348,8 +366,8 @@ public class Api {
   @GetMapping("/deliveries")
   public List<Map<String, Object>> deliveries() {
     return db.queryForList(
-        "SELECT id,store_id,month,status,report_id,created_at,finished_at FROM delivery ORDER BY"
-            + " created_at DESC LIMIT 100");
+        "SELECT id,store_id,month,status,report_id,created_at,finished_at FROM delivery"
+            + " ORDER BY created_at DESC LIMIT 100");
   }
 
   record Release(
@@ -389,11 +407,11 @@ public class Api {
   void rate(Object id, String action, int max) {
     Integer n =
         db.queryForObject(
-            "INSERT INTO rate_limit(key,window_at,count) VALUES (?,now(),1) ON CONFLICT(key) DO"
-                + " UPDATE SET count=CASE WHEN rate_limit.window_at < now()-interval '1 hour' THEN"
-                + " 1 ELSE rate_limit.count+1 END,window_at=CASE WHEN rate_limit.window_at <"
-                + " now()-interval '1 hour' THEN now() ELSE rate_limit.window_at END RETURNING"
-                + " count",
+            "INSERT INTO rate_limit(key,window_at,count) VALUES (?,now(),1) ON"
+                + " CONFLICT(key) DO UPDATE SET count=CASE WHEN rate_limit.window_at <"
+                + " now()-interval '1 hour' THEN 1 ELSE rate_limit.count+1"
+                + " END,window_at=CASE WHEN rate_limit.window_at < now()-interval '1"
+                + " hour' THEN now() ELSE rate_limit.window_at END RETURNING count",
             Integer.class,
             action + ":" + id);
     Policy.check(n <= max, "RATE_LIMIT");

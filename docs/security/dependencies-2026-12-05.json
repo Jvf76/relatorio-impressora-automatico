@@ -1,0 +1,1045 @@
+{
+  "checkedAt": "2026-12-05",
+  "source": "https://api.osv.dev/v1/querybatch",
+  "before": [
+    {
+      "package": "org.apache.logging.log4j:log4j-api",
+      "version": "2.24.3",
+      "advisories": [
+        "GHSA-qv9r-c865-cp47"
+      ]
+    },
+    {
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "version": "2.21.4",
+      "advisories": [
+        "GHSA-5gvw-p9qm-jgwh",
+        "GHSA-5jmj-h7xm-6q6v",
+        "GHSA-cxp5-3px4-pw24",
+        "GHSA-gx83-3vf8-gh7j",
+        "GHSA-mhm7-754m-9p8w",
+        "GHSA-q4xh-88c3-wmh7",
+        "GHSA-vvgp-rfg2-7rr6",
+        "GHSA-wjgm-6hv5-3cvf",
+        "GHSA-wv8q-qhhj-9h54"
+      ]
+    },
+    {
+      "package": "org.apache.tomcat.embed:tomcat-embed-core",
+      "version": "10.1.55",
+      "advisories": [
+        "GHSA-5v3h-fjv2-54fg",
+        "GHSA-9xv2-5v5q-p794",
+        "GHSA-f525-44xv-f2qj",
+        "GHSA-gcx9-497g-6cp6",
+        "GHSA-h3x4-894j-xpx5",
+        "GHSA-h792-v28v-ppgr",
+        "GHSA-mqg3-r7h5-24x4"
+      ]
+    },
+    {
+      "package": "org.springframework:spring-web",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-549f-4rpc-3rw9"
+      ]
+    },
+    {
+      "package": "org.springframework:spring-webmvc",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-j9f9-w8pj-32f8",
+        "GHSA-pc63-qcmh-9cmg"
+      ]
+    },
+    {
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "version": "2.21.4",
+      "advisories": [
+        "GHSA-7hhh-6rmp-j9qf",
+        "GHSA-p6pp-m3f8-5c89"
+      ]
+    },
+    {
+      "package": "org.postgresql:postgresql",
+      "version": "42.7.11",
+      "advisories": [
+        "GHSA-j92g-9f8w-j867"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "package": "org.springframework:spring-web",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-549f-4rpc-3rw9"
+      ]
+    },
+    {
+      "package": "org.springframework:spring-webmvc",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-j9f9-w8pj-32f8",
+        "GHSA-pc63-qcmh-9cmg"
+      ]
+    }
+  ],
+  "advisories": {
+    "GHSA-549f-4rpc-3rw9": {
+      "summary": "Spring Framework Cross-site Scripting via EscapedErrors",
+      "aliases": [
+        "CVE-2026-59281"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59281"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/spring-projects/spring-framework/issues/37055"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/spring-projects/spring-framework/commit/8cb1151375d2e22e14f3406e05f99fc333a618f7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/spring-projects/spring-framework/commit/ac0f8be0d821d0a51f02b4ef504755ff35ccd464"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/spring-projects/spring-framework"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/spring-projects/spring-framework/releases/tag/v7.0.9"
+        },
+        {
+          "type": "WEB",
+          "url": "https://spring.io/security/cve-2026-59281"
+        }
+      ]
+    },
+    "GHSA-5gvw-p9qm-jgwh": {
+      "summary": "jackson-databind: @JsonView bypassed for @JsonUnwrapped container properties on deserialization",
+      "aliases": [
+        "CVE-2026-59889"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-5gvw-p9qm-jgwh"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59889"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/6060"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6056"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/d627a8a86fcb062429282f79f3f256f181ed2c7b"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        }
+      ]
+    },
+    "GHSA-5jmj-h7xm-6q6v": {
+      "summary": "jackson-databind has case-insensitive deserialization bypasses per-property @JsonIgnoreProperties",
+      "aliases": [
+        "CVE-2026-54515"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-5jmj-h7xm-6q6v"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54515"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/5962"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/5964"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/0e1b0b211f7a53baa62ba2f4c9bd006c7bf4d5fa"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        }
+      ]
+    },
+    "GHSA-5v3h-fjv2-54fg": {
+      "summary": "Apache Tomcat has an Improper Authorization vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-55956",
+        "CVE-2026-55956"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55956"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/3f6bd2ba5e53d1f340bbe5ad2d42a28b29440b7a"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/9c3b1efb74fd04f77639720af1d48a8f664ad9bb"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/a0374c450970760efafbd8806a1db278830ba7bd"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/dcjdcnnnww9hhdm016hr0l7hpw1bzjfp"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/06/29/25"
+        }
+      ]
+    },
+    "GHSA-7hhh-6rmp-j9qf": {
+      "summary": "jackson-core: UTF8DataInputJsonParser._reportInvalidToken() missing maxErrorTokenLength limit -> unbounded StringBuilder growth (DoS)",
+      "aliases": [
+        "CVE-2026-89425"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/security/advisories/GHSA-7hhh-6rmp-j9qf"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-89425"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/pull/1698"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/commit/211cf2c5d91abbec38067f37efc1363cd4e88ee3"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-core"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/releases/tag/jackson-core-2.18.11"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/releases/tag/jackson-core-3.2.3"
+        }
+      ]
+    },
+    "GHSA-9xv2-5v5q-p794": {
+      "summary": "Apache Tomcat's DIGEST authenticator has an Authentication Bypass by Capture-replay vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-65905",
+        "CVE-2026-65905"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-65905"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/9v114xlpgbzrrbzz5vf9f6r2q4wnxwwj"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/08/26/4"
+        }
+      ]
+    },
+    "GHSA-cxp5-3px4-pw24": {
+      "summary": "jackson-databind quadratic forward-reference completion ",
+      "aliases": [
+        "CVE-2026-91777"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-cxp5-3px4-pw24"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91777"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/6204"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6204"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/37ad9b81712cbb9fb62c2d2c1813593252a24b67"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.11"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.3"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.3"
+        }
+      ]
+    },
+    "GHSA-f525-44xv-f2qj": {
+      "summary": "Apache Tomcat - HTTP/2 no-authority bypass of strict SNI validation",
+      "aliases": [
+        "BIT-tomcat-2026-65637",
+        "CVE-2026-65637"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-65637"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/40012414df828a56126f76a7339669c7c919aae7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/8639b20f045c88f356b887204f52e897399f0de7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/b823e88da077f5fa973e34d72359bded9f621e3c"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/releases/tag/10.1.58"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/releases/tag/11.0.25"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/releases/tag/9.0.121"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/djog953z1ohsyt25bdvhfzbmsy22vgcj"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        }
+      ]
+    },
+    "GHSA-gcx9-497g-6cp6": {
+      "summary": "Apache Tomcat has an Improper Access Control, Incorrect Authorization vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-65182",
+        "CVE-2026-65182"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-65182"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/8bafd79a3b54684e80e9cb1bafd4746aede7d3f5"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/b2c56ec8f20c66773a1a813034ffcdb60841f1cf"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/b79752d2a8578d94743e2a95c50af297f780c0df"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/joosxvzc9b49ttj8lj0jw9mqt0ml767m"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/08/26/1"
+        }
+      ]
+    },
+    "GHSA-gx83-3vf8-gh7j": {
+      "summary": "jackson-databind: Comparable missing from DefaultBaseTypeLimitingValidator's unsafe base types (incomplete PolymorphicTypeValidator denylist)",
+      "aliases": [
+        "CVE-2026-83557"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-gx83-3vf8-gh7j"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-83557"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/6156"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6155"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/eb3b7fc0f9c0d27f471550ac3316b17d1987388f"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.10"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.2"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.2"
+        }
+      ]
+    },
+    "GHSA-h3x4-894j-xpx5": {
+      "summary": "Apache Tomcat's FORM authentication process has an Incorrect Authorization vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-68525",
+        "CVE-2026-68525"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-68525"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/10d048e16034ddf12055e0cede0da05b15c823b8"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/32f0c38526b4e655ff0c17cd97afedefc624fe43"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/58123aa468a20e2a079b7e0c68a4009e2475c098"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/x1y2lfsgzxwzc456f8954vbvgn03zhd7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/08/26/7"
+        }
+      ]
+    },
+    "GHSA-h792-v28v-ppgr": {
+      "summary": "Apache Tomcat's rewrite valve has an Always-Incorrect Control Flow Implementation vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-53404",
+        "CVE-2026-53404"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-53404"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/b647cb584cea8bf95e64f5d2526c59ab8fca3225"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/bbb6219fa5ac185060bef7842cee5fb90230ca00"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/fe06ae8a71997061596f54189dae1b1b5da75430"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/rdhpghgfskrdmw9hqzjgjrtw538smpmz"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/06/29/21"
+        }
+      ]
+    },
+    "GHSA-j92g-9f8w-j867": {
+      "summary": "PostgreSQL JDBC Driver: Silent channel-binding authentication downgrade via unsupported certificate algorithms",
+      "aliases": [
+        "BIT-postgresql-jdbc-driver-2026-54291",
+        "CVE-2026-54291"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/pgjdbc/pgjdbc/security/advisories/GHSA-j92g-9f8w-j867"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54291"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/pgjdbc/pgjdbc/commit/77df98e4e66c12936ded3478a0954f6f580bad99"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/ongres/scram/releases/tag/3.3"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/pgjdbc/pgjdbc"
+        }
+      ]
+    },
+    "GHSA-j9f9-w8pj-32f8": {
+      "summary": "Spring Framework Server Sent Event stream corruption while rendering fragments",
+      "aliases": [
+        "CVE-2026-47890"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-47890"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/spring-projects/spring-framework"
+        },
+        {
+          "type": "WEB",
+          "url": "https://spring.io/security/cve-2026-47890"
+        }
+      ]
+    },
+    "GHSA-mhm7-754m-9p8w": {
+      "summary": "jackson-databind: `@JsonView` bypass for creator properties with `@JsonTypeInfo(include=As.EXTERNAL_PROPERTY)`",
+      "aliases": null,
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-mhm7-754m-9p8w"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/c628b357ed143d8492756d5c1458cfb9fbeb29ed"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/dea7eb466e98cc226c4ac65587581fb49926820c"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        }
+      ]
+    },
+    "GHSA-mqg3-r7h5-24x4": {
+      "summary": "Apache Tomcat has an Always-Incorrect Control Flow Implementation vulnerability",
+      "aliases": [
+        "BIT-tomcat-2026-55276",
+        "CVE-2026-55276"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55276"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/3ca8cae5fd3796b1bd9759e11b0e238161e7a39c"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/e391c6b201eae2ad9707a1335aff68ab8b3e0f84"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/tomcat/commit/f844614c6d92eeb11e81e179606bf4c390f642dd"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/tomcat"
+        },
+        {
+          "type": "WEB",
+          "url": "https://lists.apache.org/thread/jy09xjlzn6r2qwvqoph8vcmf959yq68v"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-11.html"
+        },
+        {
+          "type": "WEB",
+          "url": "https://tomcat.apache.org/security-9.html"
+        },
+        {
+          "type": "WEB",
+          "url": "http://www.openwall.com/lists/oss-security/2026/06/29/23"
+        }
+      ]
+    },
+    "GHSA-p6pp-m3f8-5c89": {
+      "summary": " jackson-core: ReDoS: quadratic backtracking in NumberInput.PATTERN_FLOAT via looksLikeValidNumber()",
+      "aliases": [
+        "CVE-2026-89407"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/security/advisories/GHSA-p6pp-m3f8-5c89"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-89407"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/issues/1649"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/pull/1650"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/pull/1701"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/commit/731e794f62623aa0d86ced52490166be903fbb1d"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-core/commit/e7acd64cc99bd346704423dc2bfea1ab0a08ddff"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-core"
+        }
+      ]
+    },
+    "GHSA-pc63-qcmh-9cmg": {
+      "summary": "Spring Framework Improper Path Limitation in XsltView",
+      "aliases": [
+        "CVE-2026-47884"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-47884"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/spring-projects/spring-framework/commit/692dbc9160de3b5de50ccedeee014716d0cedb7b"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/spring-projects/spring-framework"
+        },
+        {
+          "type": "WEB",
+          "url": "https://spring.io/security/cve-2026-47884"
+        }
+      ]
+    },
+    "GHSA-q4xh-88c3-wmh7": {
+      "summary": "jackson-databind: Duration XMLGregorianCalendar Unbounded Number Parse DoS",
+      "aliases": [
+        "CVE-2026-68497"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-q4xh-88c3-wmh7"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-68497"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6127"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/a99b7e74c8928f43f6975773a8c862c8316178bd"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.10"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.2"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.2"
+        }
+      ]
+    },
+    "GHSA-qv9r-c865-cp47": {
+      "summary": "Apache Log4j API: Improper encoding of non-finite floating-point values during MapMessage JSON serialization",
+      "aliases": [
+        "CVE-2026-49844"
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-49844"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/logging-log4j2/pull/4163"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/logging-log4j2/commit/19edb23e162d6c728a8c2221a240037d389ed300"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/logging-log4j2/commit/feadf8eb0b4acb6ddfa4c0ab2bbc6d88b8e12d82"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/apache/logging-log4j2"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/logging-log4j2/releases/tag/rel/2.25.5"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/apache/logging-log4j2/releases/tag/rel/2.26.1"
+        },
+        {
+          "type": "WEB",
+          "url": "https://logging.apache.org/cyclonedx/vdr.xml"
+        },
+        {
+          "type": "WEB",
+          "url": "https://logging.apache.org/log4j/2.x/manual/json-template-layout.html#event-template-resolver-message"
+        },
+        {
+          "type": "WEB",
+          "url": "https://logging.apache.org/security.html#CVE-2026-49844"
+        }
+      ]
+    },
+    "GHSA-vvgp-rfg2-7rr6": {
+      "summary": "jackson-databind: Incomplete fix for CVE-2026-54514: eager DNS resolution (SSRF) still present in InetAddress deserialization",
+      "aliases": [
+        "CVE-2026-77310"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-vvgp-rfg2-7rr6"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-77310"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6058"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/2fc7bd9057dd051d7dea0e5fcad89822d0fa5ebd"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.9"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.5"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.1"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.5"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.1"
+        }
+      ]
+    },
+    "GHSA-wjgm-6hv5-3cvf": {
+      "summary": "jackson-databind: Path Deserialization Missing Scheme Allowlist for FileSystemProvider Resolution",
+      "aliases": [
+        "CVE-2026-19032"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-wjgm-6hv5-3cvf"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-19032"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/pull/6129"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/cc6756b61ed90b6b9227f670e0408d5d9bd48551"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/ce26eda3481cd796f76ba4c53ffe1da23b53f166"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/d94bb632becfe0ba96926b9909ab06d1f87aad6d"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.10"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.2"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.6"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.2"
+        }
+      ]
+    },
+    "GHSA-wv8q-qhhj-9h54": {
+      "summary": "jackson-databind retains every unknown raw type ID ",
+      "aliases": [
+        "CVE-2026-91776"
+      ],
+      "references": [
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-wv8q-qhhj-9h54"
+        },
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91776"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/issues/6203"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/commit/2870d1d6dc1b7e1c07ee11dd5b04ab71cddbb577"
+        },
+        {
+          "type": "PACKAGE",
+          "url": "https://github.com/FasterXML/jackson-databind"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.18.11"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.21.7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-2.22.3"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.1.7"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/FasterXML/jackson-databind/releases/tag/jackson-databind-3.2.3"
+        }
+      ]
+    }
+  },
+  "npm": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "nuget": "No vulnerable packages reported by api.nuget.org; native bundled WebView2/OS not covered"
+}

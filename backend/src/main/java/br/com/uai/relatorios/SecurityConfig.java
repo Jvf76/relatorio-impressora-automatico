@@ -6,6 +6,7 @@ import java.io.*;
 import java.time.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.*;
@@ -34,7 +35,17 @@ public class SecurityConfig {
   SecurityFilterChain security(HttpSecurity h, JdbcTemplate db) throws Exception {
     h.authorizeHttpRequests(
             a ->
-                a.requestMatchers("/api/csrf", "/api/login", "/api/collector/**")
+                a.requestMatchers(HttpMethod.GET, "/api/csrf", "/api/collector/release")
+                    .permitAll()
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/login",
+                        "/api/collector/activate",
+                        "/api/collector/heartbeat",
+                        "/api/collector/unregister",
+                        "/api/collector/reports",
+                        "/api/collector/tasks/claim",
+                        "/api/collector/tasks/*/result")
                     .permitAll()
                     .anyRequest()
                     .hasRole("ADMIN"))
@@ -50,7 +61,11 @@ public class SecurityConfig {
                           r.setStatus(204);
                         })
                     .failureHandler((q, r, e) -> r.setStatus(401)))
-        .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
+        .logout(
+            l ->
+                l.logoutUrl("/api/logout")
+                    .deleteCookies("JSESSIONID")
+                    .logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
         .exceptionHandling(e -> e.authenticationEntryPoint((q, r, x) -> r.sendError(401)))
         .addFilterBefore(
             new OncePerRequestFilter() {

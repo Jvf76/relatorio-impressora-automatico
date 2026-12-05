@@ -3,6 +3,7 @@
 import os, pathlib, subprocess, shutil, datetime, time, json, hashlib
 P=pathlib.Path
 root=P('/opt/uai-printers');bundle=P(__file__).resolve().parent
+nginx=P('/etc/nginx/sites-available/uai-printers.conf')
 
 def run(*args,**kw):return subprocess.run(args,check=True,**kw)
 def ready():
@@ -17,6 +18,9 @@ for name,h in json.loads((bundle/'manifest.json').read_text()).items():
 backup=P('/var/backups/uai-printers')/('update-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
 backup.mkdir(mode=0o700,parents=True)
 shutil.copy2(root/'server.jar',backup/'server.jar');shutil.copytree(root/'web',backup/'web')
+if (bundle/'nginx.conf').exists():
+ if not nginx.is_file():raise SystemExit('Virtual host do projeto não encontrado; nenhuma alteração aplicada.')
+ shutil.copy2(nginx,backup/'nginx.conf')
 # Stop API so the DB snapshot and application backup refer to the same moment.
 run('systemctl','stop','uai-printers')
 try:
@@ -27,10 +31,16 @@ try:
  if not ready():raise RuntimeError('API indisponível após atualizar.')
  shutil.copytree(bundle/'web/assets',root/'web/assets',dirs_exist_ok=True)
  shutil.copy2(bundle/'web/index.html',root/'web/index.html.new');os.replace(root/'web/index.html.new',root/'web/index.html')
+ if (bundle/'nginx.conf').exists():
+  shutil.copy2(bundle/'nginx.conf',nginx.with_suffix('.conf.new'));os.replace(nginx.with_suffix('.conf.new'),nginx)
+  run('nginx','-t');run('systemctl','reload','nginx')
  run('curl','--noproxy','*','--fail','--silent','--show-error','--resolve','relatorioimpressoras.uaitelecom.com.br:443:127.0.0.1','https://relatorioimpressoras.uaitelecom.com.br/api/csrf',stdout=subprocess.DEVNULL)
  print('Atualização concluída. Backup:',backup)
- print('Nenhum SMTP foi ativado, nenhum envio ou instalação Windows foi executado.')
+ print('Configuração SMTP e agendamentos preservados. Nenhum envio de teste ou instalação Windows foi solicitado.')
 except Exception:
+ if (backup/'nginx.conf').exists():
+  shutil.copy2(backup/'nginx.conf',nginx)
+  run('nginx','-t');run('systemctl','reload','nginx')
  run('systemctl','stop','uai-printers');shutil.copy2(backup/'server.jar',root/'server.jar');shutil.copytree(backup/'web',root/'web',dirs_exist_ok=True);run('systemctl','start','uai-printers')
  print('Versão anterior restaurada. Migrações são aditivas; backup do banco preservado em',backup)
  print('API anterior disponível:',ready())

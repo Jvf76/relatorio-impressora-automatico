@@ -5,6 +5,7 @@ server:
   servlet:
     session:
       timeout: 30m
+      tracking-modes: cookie
       cookie:
         http-only: true
         secure: ${COOKIE_SECURE:true}

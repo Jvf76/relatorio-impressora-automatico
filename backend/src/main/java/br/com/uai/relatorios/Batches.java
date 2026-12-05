@@ -51,19 +51,20 @@ public class Batches {
           db.execute("SELECT pg_advisory_xact_lock(9012026)");
           Policy.check(
               db.queryForObject(
-                      "SELECT count(*) FROM collection_batch WHERE status='COLLECTING'",
+                      "SELECT count(*) FROM collection_batch WHERE" + " status='COLLECTING'",
                       Integer.class)
                   == 0,
               "COLLECTION_ALREADY_RUNNING");
           var stores =
               db.queryForList(
-                  "SELECT s.*,c.id AS collector_id,c.revoked FROM store s LEFT JOIN collector c ON"
-                      + " c.store_id=s.id ORDER BY s.name LIMIT 501");
+                  "SELECT s.*,c.id AS collector_id,c.revoked FROM store s LEFT"
+                      + " JOIN collector c ON c.store_id=s.id ORDER BY s.name"
+                      + " LIMIT 501");
           Policy.check(!stores.isEmpty() && stores.size() <= 500, "STORE_COUNT_INVALID");
           UUID id = UUID.randomUUID();
           db.update(
-              "INSERT INTO collection_batch(id,deadline,requested_by) VALUES(?,now()+interval '5"
-                  + " minutes',?)",
+              "INSERT INTO collection_batch(id,deadline,requested_by)"
+                  + " VALUES(?,now()+interval '5 minutes',?)",
               id,
               user.getName());
           for (var s : stores) {
@@ -104,9 +105,9 @@ public class Batches {
           "SELECT "
               + columns
               + ",t.status AS collection_status,t.error_code AS"
-              + " collection_error,t.report_id,r.counter,r.collected_at FROM collection_batch b"
-              + " JOIN collection_task t ON t.batch_id=b.id LEFT JOIN report r ON r.id=t.report_id"
-              + " WHERE t.store_id=?"
+              + " collection_error,t.report_id,r.counter,r.collected_at FROM"
+              + " collection_batch b JOIN collection_task t ON t.batch_id=b.id LEFT"
+              + " JOIN report r ON r.id=t.report_id WHERE t.store_id=?"
               + (sentOnly ? " AND b.status='SENT'" : "")
               + " ORDER BY b.created_at DESC,b.id DESC LIMIT 25 OFFSET ?",
           storeId,
@@ -126,8 +127,9 @@ public class Batches {
   public Map<String, Object> detail(@PathVariable UUID id) {
     var b =
         db.queryForMap(
-            "SELECT id,created_at,deadline,status,recipient,sent_at,auto_send,mail_error FROM"
-                + " collection_batch WHERE id=?",
+            "SELECT"
+                + " id,created_at,deadline,status,recipient,sent_at,auto_send,mail_error"
+                + " FROM collection_batch WHERE id=?",
             id);
     b.put("tasks", rows(id));
     return b;
@@ -147,24 +149,25 @@ public class Batches {
       @RequestHeader(value = "Authorization", required = false) String h) {
     return tx.execute(
         t -> {
-          var c = api.auth(h);
-          db.queryForMap(
-              "SELECT id FROM collector WHERE id=? AND NOT revoked FOR UPDATE", c.get("id"));
-          api.auth(h); // Recheck after acquiring the lock: revocation/rotation may have raced.
+          var c = api.authLocked(h);
           api.rate(c.get("id"), "claim", 180);
           var jobs =
               db.queryForList(
-                  "SELECT t.id,t.batch_id,t.model,t.serial,b.created_at,b.deadline FROM"
-                      + " collection_task t JOIN collection_batch b ON b.id=t.batch_id WHERE"
-                      + " t.collector_id=? AND b.status='COLLECTING' AND b.deadline>now() AND"
-                      + " (t.status='WAITING' OR (t.status='COLLECTING' AND t.lease_until<now()))"
-                      + " ORDER BY b.created_at FOR UPDATE OF t SKIP LOCKED LIMIT 1",
+                  "SELECT"
+                      + " t.id,t.batch_id,t.model,t.serial,b.created_at,b.deadline"
+                      + " FROM collection_task t JOIN collection_batch b ON"
+                      + " b.id=t.batch_id WHERE t.collector_id=? AND"
+                      + " b.status='COLLECTING' AND b.deadline>now() AND"
+                      + " (t.status='WAITING' OR (t.status='COLLECTING' AND"
+                      + " t.lease_until<now())) ORDER BY b.created_at FOR UPDATE"
+                      + " OF t SKIP LOCKED LIMIT 1",
                   c.get("id"));
           if (jobs.isEmpty()) return Map.of();
           var job = jobs.getFirst();
           db.update(
-              "UPDATE collection_task SET status='COLLECTING',lease_until=now()+interval '90"
-                  + " seconds' WHERE id=?",
+              "UPDATE collection_task SET"
+                  + " status='COLLECTING',lease_until=now()+interval '90 seconds'"
+                  + " WHERE id=?",
               job.get("id"));
           return job;
         });
@@ -181,15 +184,12 @@ public class Batches {
       @Valid @RequestBody Result body) {
     return tx.execute(
         t -> {
-          var c = api.auth(h);
-          db.queryForMap(
-              "SELECT id FROM collector WHERE id=? AND NOT revoked FOR UPDATE", c.get("id"));
-          api.auth(h);
+          var c = api.authLocked(h);
           var task =
               db.queryForMap(
-                  "SELECT t.*,b.created_at,b.deadline,b.status AS batch_status FROM collection_task"
-                      + " t JOIN collection_batch b ON b.id=t.batch_id WHERE t.id=? FOR UPDATE OF"
-                      + " t",
+                  "SELECT t.*,b.created_at,b.deadline,b.status AS batch_status"
+                      + " FROM collection_task t JOIN collection_batch b ON"
+                      + " b.id=t.batch_id WHERE t.id=? FOR UPDATE OF t",
                   id);
           Policy.check(c.get("id").equals(task.get("collector_id")), "TASK_FORBIDDEN");
           if ("DONE".equals(task.get("status"))) {
@@ -207,7 +207,7 @@ public class Batches {
           Policy.check((body.report == null) != (body.error == null), "RESULT_INVALID");
           if (body.error != null)
             db.update(
-                "UPDATE collection_task SET status='FAILED',error_code=? WHERE id=?",
+                "UPDATE collection_task SET status='FAILED',error_code=? WHERE" + " id=?",
                 body.error,
                 id);
           else {
@@ -260,7 +260,7 @@ public class Batches {
           Policy.check(mailEnabled && !from.isBlank(), "MAIL_DISABLED");
           var b =
               db.queryForMap(
-                  "SELECT status,created_at FROM collection_batch WHERE id=? FOR UPDATE", id);
+                  "SELECT status,created_at FROM collection_batch WHERE id=? FOR" + " UPDATE", id);
           Policy.check("READY".equals(b.get("status")), "BATCH_NOT_SENDABLE");
           var rows = rows(id);
           Policy.check(
@@ -272,8 +272,8 @@ public class Batches {
             byte[] pdf = BatchPdf.create(id, b.get("created_at"), rows);
             db.update(
                 "UPDATE collection_batch SET"
-                    + " status='QUEUED',recipient=?,pdf=?,auto_send=false,mail_error=NULL WHERE"
-                    + " id=?",
+                    + " status='QUEUED',recipient=?,pdf=?,auto_send=false,mail_error=NULL"
+                    + " WHERE id=?",
                 body.recipient,
                 pdf,
                 id);
@@ -288,30 +288,33 @@ public class Batches {
   void queueAutomatic() {
     if (!mailEnabled || from.isBlank()) {
       db.update(
-          "UPDATE collection_batch SET mail_error='MAIL_DISABLED' WHERE status='READY' AND"
-              + " auto_send AND mail_error IS DISTINCT FROM 'PDF_FAILED'");
+          "UPDATE collection_batch SET mail_error='MAIL_DISABLED' WHERE status='READY'"
+              + " AND auto_send AND mail_error IS DISTINCT FROM 'PDF_FAILED'");
       return;
     }
     tx.executeWithoutResult(
         t -> {
           var pending =
               db.queryForList(
-                  "SELECT id,created_at,recipient FROM collection_batch WHERE status='READY' AND"
-                      + " auto_send AND (mail_error IS NULL OR mail_error='MAIL_DISABLED') ORDER BY"
-                      + " created_at FOR UPDATE SKIP LOCKED LIMIT 50");
+                  "SELECT id,created_at,recipient FROM collection_batch WHERE"
+                      + " status='READY' AND auto_send AND (mail_error IS NULL OR"
+                      + " mail_error='MAIL_DISABLED') ORDER BY created_at FOR"
+                      + " UPDATE SKIP LOCKED LIMIT 50");
           for (var b : pending) {
             try {
               byte[] pdf =
                   BatchPdf.create(
                       (UUID) b.get("id"), b.get("created_at"), rows((UUID) b.get("id")));
               db.update(
-                  "UPDATE collection_batch SET status='QUEUED',pdf=?,mail_error=NULL WHERE id=?",
+                  "UPDATE collection_batch SET"
+                      + " status='QUEUED',pdf=?,mail_error=NULL WHERE id=?",
                   pdf,
                   b.get("id"));
               api.audit("BATCH_AUTO_SEND_QUEUED", (UUID) b.get("id"));
             } catch (java.io.IOException e) {
               db.update(
-                  "UPDATE collection_batch SET mail_error='PDF_FAILED' WHERE id=?", b.get("id"));
+                  "UPDATE collection_batch SET mail_error='PDF_FAILED' WHERE" + " id=?",
+                  b.get("id"));
               api.audit("BATCH_AUTO_PDF_FAILED", (UUID) b.get("id"));
             }
           }
@@ -321,13 +324,13 @@ public class Batches {
   @Scheduled(fixedDelay = 10000)
   public void tick() {
     db.update(
-        "UPDATE collection_task SET status='EXPIRED',error_code='DEADLINE_EXCEEDED' WHERE status IN"
-            + " ('WAITING','COLLECTING') AND batch_id IN (SELECT id FROM collection_batch WHERE"
-            + " deadline<now())");
+        "UPDATE collection_task SET status='EXPIRED',error_code='DEADLINE_EXCEEDED' WHERE"
+            + " status IN ('WAITING','COLLECTING') AND batch_id IN (SELECT id FROM"
+            + " collection_batch WHERE deadline<now())");
     db.update(
         "UPDATE collection_batch b SET status='READY' WHERE status='COLLECTING' AND NOT"
-            + " EXISTS(SELECT 1 FROM collection_task t WHERE t.batch_id=b.id AND t.status IN"
-            + " ('WAITING','COLLECTING'))");
+            + " EXISTS(SELECT 1 FROM collection_task t WHERE t.batch_id=b.id AND t.status"
+            + " IN ('WAITING','COLLECTING'))");
     db.update(
         "UPDATE collection_batch SET status='UNKNOWN',mail_error='DELIVERY_UNCERTAIN' WHERE"
             + " status='SENDING' AND send_started_at<now()-interval '10 minutes'");
@@ -338,12 +341,14 @@ public class Batches {
             t -> {
               var r =
                   db.queryForList(
-                      "SELECT id,recipient,pdf FROM collection_batch WHERE status='QUEUED' ORDER BY"
-                          + " created_at FOR UPDATE SKIP LOCKED LIMIT 1");
+                      "SELECT id,recipient,pdf FROM collection_batch WHERE"
+                          + " status='QUEUED' ORDER BY created_at FOR UPDATE"
+                          + " SKIP LOCKED LIMIT 1");
               if (r.isEmpty()) return null;
               var b = r.getFirst();
               db.update(
-                  "UPDATE collection_batch SET status='SENDING',send_started_at=now() WHERE id=?",
+                  "UPDATE collection_batch SET"
+                      + " status='SENDING',send_started_at=now() WHERE id=?",
                   b.get("id"));
               return b;
             });
@@ -356,8 +361,8 @@ public class Batches {
       helper.setTo((String) job.get("recipient"));
       helper.setSubject("Uai Telecom - Relatório consolidado de impressoras");
       helper.setText(
-          "Contadores acumulados, com datas de coleta e indicação das lojas sem leitura. Confira o"
-              + " PDF anexo.");
+          "Contadores acumulados, com datas de coleta e indicação das lojas sem leitura."
+              + " Confira o PDF anexo.");
       helper.addAttachment(
           "relatorio-impressoras.pdf", new ByteArrayResource((byte[]) job.get("pdf")));
       mail.send(message);

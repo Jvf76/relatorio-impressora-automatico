@@ -22,19 +22,48 @@ type Store = {
   warning: string | null;
 };
 let csrf = { token: "", header: "" };
+let sessionGeneration = 0;
+const sessionEndedEvent = "uai-session-ended";
+const logoutChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("uai-panel-session") : null;
+function clearSession(notify = true) {
+  sessionGeneration++;
+  csrf = { token: "", header: "" };
+  window.dispatchEvent(new Event(sessionEndedEvent));
+  if (notify) {
+    logoutChannel?.postMessage("logout");
+    // Only a nonsensitive notification marker; no token/session data is stored.
+    try { localStorage.setItem("uai-panel-logout", String(Date.now())); } catch { /* storage may be disabled */ }
+  }
+}
+if (logoutChannel) logoutChannel.onmessage = e => { if (e.data === "logout") clearSession(false); };
+window.addEventListener("storage", e => { if (e.key === "uai-panel-logout") clearSession(false); });
+window.addEventListener("pageshow", e => { if (e.persisted) clearSession(); });
 async function token() {
-  csrf = await (await fetch("/api/csrf")).json();
+  const generation = sessionGeneration;
+  const response = await fetch("/api/csrf", { cache: "no-store" });
+  if (!response.ok) throw Error("Não foi possível confirmar a sessão. Tente novamente.");
+  const next = await response.json();
+  if (generation !== sessionGeneration) throw Error("Sessão encerrada.");
+  csrf = next;
 }
 async function api(path: string, method = "GET", data?: unknown) {
+  const generation = sessionGeneration;
   if (method !== "GET" && !csrf.token) await token();
+  if (generation !== sessionGeneration) throw Error("Sessão encerrada.");
   const r = await fetch("/api/" + path, {
     method,
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       ...(method !== "GET" ? { [csrf.header]: csrf.token } : {}),
     },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
+  if (generation !== sessionGeneration) throw Error("Sessão encerrada.");
+  if (r.status === 401) {
+    clearSession();
+    throw Error("Entre novamente para continuar.");
+  }
   if (!r.ok) {
     const code=await r.clone().json().then(b=>b.code).catch(()=>null);
     const messages:Record<string,string>={RECIPIENT_REQUIRED:"Informe o e-mail que receberá o relatório automático.",SCHEDULE_FIELDS_INVALID:"Confira o dia (1–31), hora (0–23) e minutos (0–59).",SCHEDULE_DATE_INVALID:"Escolha uma data e horário futuros, até um ano à frente (Brasília).",SCHEDULE_MINUTE_REQUIRED:"Informe hora e minutos, sem segundos.",REVOKE_EXISTING_COLLECTOR_FIRST:'Esta loja já possui um coletor ativado. Não é necessário gerar outro código. Use Verificar conexão no aplicativo; não revogue para corrigir uma falha de coleta.',MAIL_DISABLED:'O envio ainda está desativado no servidor. A TI precisa configurar o SMTP.',COLLECTION_ALREADY_RUNNING:'Já existe uma coleta em andamento.',STORE_COUNT_INVALID:'Cadastre ao menos uma loja; limite de 500 lojas por coleta.',INCOMPLETE_CONFIRMATION_REQUIRED:'Existem lojas sem leitura ou alertas. Confira o PDF e confirme o envio incompleto.',BATCH_NOT_SENDABLE:'Esta coleta não está disponível para um novo envio.'};
@@ -45,9 +74,11 @@ async function api(path: string, method = "GET", data?: unknown) {
         : `Operação não concluída (${r.status}). Confira os dados e tente novamente.`,
     );
   }
-  return r.status === 204 || r.headers.get("content-length") === "0"
+  const result = r.status === 204 || r.headers.get("content-length") === "0"
     ? null
-    : r.text().then((t) => (t ? JSON.parse(t) : null));
+    : await r.text().then((t) => (t ? JSON.parse(t) : null));
+  if (generation !== sessionGeneration) throw Error("Sessão encerrada.");
+  return result;
 }
 const date = (s: string | null) =>
   s ? new Date(s).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Sem coleta";
@@ -78,6 +109,15 @@ function App() {
     setStores(await api("stores?page=" + page));
   }
   useEffect(() => {
+    const clear = () => {
+      setUser(false); setStores([]); setActivation(""); setReports(null);
+      setDeliveries(null); setEdit(null); setSchedule(null); setHistoryStore(null);
+      setPage(0); setError(""); setBusy(false);
+    };
+    window.addEventListener(sessionEndedEvent, clear);
+    return () => window.removeEventListener(sessionEndedEvent, clear);
+  }, []);
+  useEffect(() => {
     api("me")
       .then(() => setUser(true))
       .catch(() => {});
@@ -85,6 +125,14 @@ function App() {
   useEffect(() => {
     if (user) void task(load);
   }, [user, page]);
+  useEffect(() => {
+    if (!user) return;
+    const check = () => { if (document.visibilityState === "visible") void api("me").catch(() => {}); };
+    const timer = window.setInterval(check, 30000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(timer); window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
+  }, [user]);
   useEffect(() => {
     if (error) { const element=document.getElementById('panel-error'); element?.focus(); element?.scrollIntoView({block:'center'}); }
   }, [error]);
@@ -101,6 +149,7 @@ function App() {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             void task(async () => {
+              const generation = sessionGeneration;
               await token();
               const r = await fetch("/api/login", {
                 method: "POST",
@@ -113,6 +162,7 @@ function App() {
               if (!r.ok)
                 throw Error("Login não autorizado. Confira usuário e senha.");
               await token();
+              if (generation !== sessionGeneration) return;
               setUser(true);
             });
           }}
@@ -155,10 +205,9 @@ function App() {
           className="quiet"
           onClick={() =>
             void task(async () => {
-              await api("logout", "POST");
-              setUser(false);
-              setActivation("");
-              csrf = { token: "", header: "" };
+              try { await api("logout", "POST"); }
+              catch { throw Error("Não foi possível confirmar a saída no servidor. Os dados foram ocultados neste navegador; reconecte e saia novamente para invalidar a sessão no servidor."); }
+              finally { clearSession(); }
             })
           }
         >
