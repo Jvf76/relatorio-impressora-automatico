@@ -1,7 +1,8 @@
 package br.com.uai.relatorios;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.security.Principal;
 import java.sql.Timestamp;
 import java.time.*;
@@ -24,29 +25,22 @@ public class CollectionSchedules {
     this.api = api;
   }
 
-  record Request(@NotNull LocalDateTime localTime) {}
+  record Request(
+      @Min(1) @Max(31) int day, @Min(0) @Max(23) int hour, @Min(0) @Max(59) int minute) {}
 
   static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
   @GetMapping("/stores/{store}/schedule")
   public List<Map<String, Object>> list(@PathVariable UUID store) {
     return db.queryForList(
-        "SELECT id,run_at,status,batch_id FROM collection_schedule WHERE store_id=? ORDER BY"
-            + " created_at DESC,id LIMIT 10",
+        "SELECT id,run_at,status,batch_id,monthly_day,monthly_hour,monthly_minute,monthly_period"
+            + " FROM collection_schedule WHERE store_id=? ORDER BY created_at DESC,id LIMIT 10",
         store);
   }
 
   @PostMapping("/stores/{store}/schedule")
   public Map<String, Object> save(
       @PathVariable UUID store, @Valid @RequestBody Request body, Principal user) {
-    Policy.check(body.localTime() != null, "SCHEDULE_DATE_REQUIRED");
-    var at = body.localTime().atZone(ZONE).toInstant();
-    Policy.check(
-        at.isAfter(Instant.now()) && at.isBefore(Instant.now().plus(Duration.ofDays(366))),
-        "SCHEDULE_DATE_INVALID");
-    Policy.check(
-        body.localTime().getSecond() == 0 && body.localTime().getNano() == 0,
-        "SCHEDULE_MINUTE_REQUIRED");
     return tx.execute(
         t -> {
           db.queryForMap("SELECT id FROM store WHERE id=? FOR UPDATE", store);
@@ -54,16 +48,85 @@ public class CollectionSchedules {
               "UPDATE collection_schedule SET status='CANCELLED' WHERE store_id=? AND"
                   + " status='SCHEDULED'",
               store);
-          UUID id = UUID.randomUUID();
-          db.update(
-              "INSERT INTO collection_schedule(id,store_id,run_at,requested_by) VALUES(?,?,?,?)",
-              id,
-              store,
-              Timestamp.from(at),
-              user.getName());
-          api.audit("COLLECTION_SCHEDULED", id);
-          return Map.of("id", id, "runAt", at, "timezone", ZONE.getId());
+          var next = nextAvailable(store, body);
+          UUID id = insertMonthly(store, body, next, user.getName());
+          api.audit("MONTHLY_COLLECTION_SAVED", id);
+          return Map.of("id", id, "runAt", next.at(), "timezone", ZONE.getId());
         });
+  }
+
+  MonthlyCollection.Occurrence nextAvailable(UUID store, Request body) {
+    var next = MonthlyCollection.next(Instant.now(), body.day(), body.hour(), body.minute());
+    while (db.queryForObject(
+            "SELECT count(*) FROM collection_schedule WHERE store_id=? AND monthly_period=? AND"
+                + " status NOT IN ('CANCELLED','SCHEDULED')",
+            Integer.class,
+            store,
+            java.sql.Date.valueOf(next.period().atDay(1)))
+        > 0)
+      next =
+          MonthlyCollection.occurrence(
+              next.period().plusMonths(1), body.day(), body.hour(), body.minute());
+    return next;
+  }
+
+  @PostMapping("/stores/{store}/schedule/preview")
+  public List<Map<String, Object>> preview(
+      @PathVariable UUID store, @Valid @RequestBody Request body) {
+    db.queryForMap("SELECT id FROM store WHERE id=?", store);
+    var first = nextAvailable(store, body);
+    List<Map<String, Object>> dates = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      var o =
+          MonthlyCollection.occurrence(
+              first.period().plusMonths(i), body.day(), body.hour(), body.minute());
+      dates.add(
+          Map.of(
+              "period",
+              o.period().toString(),
+              "nominal",
+              o.nominal().toString(),
+              "runAt",
+              o.at(),
+              "weekendAdjusted",
+              !o.nominal().equals(o.actual())));
+    }
+    return dates;
+  }
+
+  UUID insertMonthly(UUID store, Request body, MonthlyCollection.Occurrence o, String user) {
+    UUID id = UUID.randomUUID();
+    db.update(
+        "INSERT INTO"
+            + " collection_schedule(id,store_id,run_at,requested_by,monthly_day,monthly_hour,monthly_minute,monthly_period)"
+            + " VALUES(?,?,?,?,?,?,?,?)",
+        id,
+        store,
+        Timestamp.from(o.at()),
+        user,
+        body.day(),
+        body.hour(),
+        body.minute(),
+        java.sql.Date.valueOf(o.period().atDay(1)));
+    return id;
+  }
+
+  void advance(Map<String, Object> q) {
+    if (q.get("monthly_period") == null) return;
+    var period =
+        YearMonth.from(((java.sql.Date) q.get("monthly_period")).toLocalDate()).plusMonths(1);
+    var body =
+        new Request(
+            (Integer) q.get("monthly_day"),
+            (Integer) q.get("monthly_hour"),
+            (Integer) q.get("monthly_minute"));
+    var id =
+        insertMonthly(
+            (UUID) q.get("store_id"),
+            body,
+            MonthlyCollection.occurrence(period, body.day(), body.hour(), body.minute()),
+            (String) q.get("requested_by"));
+    api.audit("MONTHLY_COLLECTION_NEXT", id);
   }
 
   @DeleteMapping("/stores/{store}/schedule")
@@ -89,13 +152,14 @@ public class CollectionSchedules {
                       + " collector_id,c.revoked FROM collection_schedule q JOIN store s ON"
                       + " s.id=q.store_id LEFT JOIN collector c ON c.store_id=s.id WHERE"
                       + " q.status='SCHEDULED' AND q.run_at<=now() ORDER BY q.run_at LIMIT 500 FOR"
-                      + " UPDATE OF q SKIP LOCKED");
+                      + " UPDATE OF s,q SKIP LOCKED");
           UUID batch = null;
           for (var q : due) {
             var at = ((Timestamp) q.get("run_at")).toInstant();
             if (at.plusSeconds(300).isBefore(Instant.now())) {
               db.update("UPDATE collection_schedule SET status='MISSED' WHERE id=?", q.get("id"));
               api.audit("COLLECTION_SCHEDULE_MISSED", (UUID) q.get("id"));
+              advance(q);
               continue;
             }
             if (batch == null) {
@@ -128,6 +192,7 @@ public class CollectionSchedules {
                 batch,
                 q.get("id"));
             api.audit("COLLECTION_SCHEDULE_DISPATCHED", (UUID) q.get("id"));
+            advance(q);
           }
         });
   }

@@ -13,7 +13,8 @@ Suporte em https://relatorioimpressoras.uaitelecom.com.br.
 6. No painel, clique em **Coletar todas as lojas agora**. Aguarde os resultados
    por até cinco minutos; depois baixe o PDF consolidado.
 7. Para escolher um horário, use **Gerenciar → Agendar coleta** na loja. Informe
-   data, hora e minutos de Brasília. É uma execução única, sem intervalo ou repetição.
+   dia do mês, hora e minutos de Brasília. Repete mensalmente; sábado e domingo
+   passam para a segunda-feira seguinte. Confira as próximas seis datas no formulário.
 8. Confira dados e destinatário antes de enviar. SMTP precisa estar configurado
    pela TI no servidor; o instalador não leva senha de e-mail.
 
@@ -77,5 +78,5 @@ dados. Não copie arquivos .bin entre computadores.
 
 Detalhes do fluxo, endpoints, equipamentos de referência e limitações:
 [coleta central](docs/coleta-central.md). O modo local 0.2.1 permanece documentado
-em [modo local](docs/modo-local.md). A coleta central já foi confirmada em Windows; o novo agendamento e a troca de IP
+em [modo local](docs/modo-local.md). A coleta central já foi confirmada em Windows; a recorrência mensal e a troca de IP
 ainda precisam de validação no equipamento real.

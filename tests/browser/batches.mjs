@@ -60,10 +60,15 @@ try{
  let scheduleBody;
  await page.route('**/api/stores/linked-store/schedule',async route=>{if(route.request().method()==='POST')scheduleBody=route.request().postDataJSON();await route.fulfill({contentType:'application/json',body:JSON.stringify(route.request().method()==='GET'?[]:{id:'schedule'})})});
  await page.getByRole('button',{name:'Agendar coleta',exact:true}).click();
- await page.getByLabel('Data e horário da coleta (Brasília)').fill('2026-12-20T14:37');
+ await page.route('**/schedule/preview',route=>route.fulfill({contentType:'application/json',body:JSON.stringify([{period:'2026-12',nominal:'2026-12-05',runAt:'2026-12-07T17:37:00Z',weekendAdjusted:true}])}));
+ await page.getByLabel('Dia do mês',{exact:true}).fill('5');
+ await page.getByLabel('Hora (Brasília)',{exact:true}).fill('14');
+ await page.getByLabel('Minutos',{exact:true}).fill('37');
+ await page.getByText('ajustada para segunda-feira',{exact:false}).waitFor();
+ assert.equal(await page.locator('input[type=datetime-local]').count(),0);
  await page.getByRole('button',{name:'Salvar agendamento'}).click();
  await page.getByRole('dialog').waitFor({state:'hidden'});
- assert.equal(scheduleBody.localTime,'2026-12-20T14:37');
+ assert.deepEqual(scheduleBody,{day:5,hour:14,minute:37});
  await page.route('**/api/mail/status',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({enabled:false})}));
  await page.reload();
  const toolbar=await page.getByRole('button',{name:'Coletar todas as lojas agora'}).boundingBox();

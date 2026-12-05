@@ -43,25 +43,17 @@ class ScheduleTest {
         store);
   }
 
-  LocalDateTime future() {
-    return LocalDateTime.now(CollectionSchedules.ZONE)
-        .plusDays(1)
-        .withHour(14)
-        .withMinute(37)
-        .withSecond(0)
-        .withNano(0);
-  }
-
   UUID save() {
     return (UUID)
-        schedules.save(store, new CollectionSchedules.Request(future()), () -> "admin").get("id");
+        schedules.save(store, new CollectionSchedules.Request(5, 14, 37), () -> "admin").get("id");
   }
 
   @Test
   void futureMinuteUsesBrasiliaAndDoesNotDispatchEarly() {
     var id = save();
+    var expected = MonthlyCollection.next(Instant.now(), 5, 14, 37).at();
     assertEquals(
-        future().toInstant(ZoneOffset.ofHours(-3)),
+        expected,
         db.queryForObject(
                 "SELECT run_at FROM collection_schedule WHERE id=?", java.sql.Timestamp.class, id)
             .toInstant());
@@ -70,7 +62,7 @@ class ScheduleTest {
   }
 
   @Test
-  void replacementCancellationAndPastRejected() {
+  void replacementCancellationAndInvalidDayRejected() {
     save();
     save();
     assertEquals(
@@ -84,9 +76,7 @@ class ScheduleTest {
             "SELECT count(*) FROM collection_schedule WHERE status='SCHEDULED'", Integer.class));
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            schedules.save(
-                store, new CollectionSchedules.Request(future().minusDays(2)), () -> "admin"));
+        () -> schedules.save(store, new CollectionSchedules.Request(32, 14, 37), () -> "admin"));
   }
 
   @Test
@@ -103,7 +93,14 @@ class ScheduleTest {
     assertEquals(1, db.queryForObject("SELECT count(*) FROM collection_batch", Integer.class));
     assertEquals(
         "UNAVAILABLE", db.queryForObject("SELECT status FROM collection_task", String.class));
-    assertEquals("DISPATCHED", schedules.list(store).getFirst().get("status"));
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_schedule WHERE status='DISPATCHED'", Integer.class));
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_schedule WHERE status='SCHEDULED'", Integer.class));
   }
 
   @Test
@@ -111,7 +108,14 @@ class ScheduleTest {
     save();
     db.update("UPDATE collection_schedule SET run_at=now()-interval '1 day'");
     schedules.tick();
-    assertEquals("MISSED", schedules.list(store).getFirst().get("status"));
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_schedule WHERE status='MISSED'", Integer.class));
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM collection_schedule WHERE status='SCHEDULED'", Integer.class));
     assertEquals(0, db.queryForObject("SELECT count(*) FROM collection_batch", Integer.class));
   }
 
@@ -142,6 +146,53 @@ class ScheduleTest {
   }
 
   @Test
+  void monthlyOccurrenceCannotDuplicateWhenEditedAfterDispatch() {
+    save();
+    db.update("UPDATE collection_schedule SET run_at=now()-interval '1 second'");
+    schedules.tick();
+    save();
+    assertEquals(
+        0,
+        db.queryForObject(
+            "SELECT count(*) FROM (SELECT monthly_period FROM collection_schedule WHERE status <>"
+                + " 'CANCELLED' GROUP BY monthly_period HAVING count(*)>1) x",
+            Integer.class));
+  }
+
+  @Test
+  void legacySingleDateDoesNotBecomeRecurringSilently() {
+    db.update(
+        "INSERT INTO collection_schedule(id,store_id,run_at,requested_by) VALUES(?,?,now()-interval"
+            + " '1 second','admin')",
+        UUID.randomUUID(),
+        store);
+    schedules.tick();
+    assertEquals(1, db.queryForObject("SELECT count(*) FROM collection_schedule", Integer.class));
+  }
+
+  @Test
+  void previewIsAdminOnlyAndDoesNotCreateSchedule() throws Exception {
+    String path = "/api/stores/" + store + "/schedule/preview";
+    http.perform(
+            post(path)
+                .with(user("reader").roles("READ"))
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"day\":5,\"hour\":14,\"minute\":37}"))
+        .andExpect(status().isForbidden());
+    http.perform(
+            post(path)
+                .with(user("admin").roles("ADMIN"))
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"day\":5,\"hour\":14,\"minute\":37}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(6))
+        .andExpect(jsonPath("$[0].runAt").isString());
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM collection_schedule", Integer.class));
+  }
+
+  @Test
   void authenticationCsrfAndInvalidDate() throws Exception {
     String path = "/api/stores/" + store + "/schedule";
     http.perform(get(path)).andExpect(status().isUnauthorized());
@@ -149,14 +200,14 @@ class ScheduleTest {
             post(path)
                 .with(user("admin").roles("ADMIN"))
                 .contentType("application/json")
-                .content("{\"localTime\":\"2030-01-01T14:37\"}"))
+                .content("{\"day\":32,\"hour\":14,\"minute\":37}"))
         .andExpect(status().isForbidden());
     http.perform(
             post(path)
                 .with(user("admin").roles("ADMIN"))
                 .with(csrf())
                 .contentType("application/json")
-                .content("{\"localTime\":\"2030-01-01T14:37\"}"))
+                .content("{\"day\":32,\"hour\":14,\"minute\":37}"))
         .andExpect(status().isBadRequest());
   }
 }

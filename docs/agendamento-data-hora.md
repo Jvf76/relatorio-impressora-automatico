@@ -1,3 +1,8 @@
+> Atualização: o formulário de data única descrito abaixo foi substituído pelo
+> agendamento mensal. Consulte [agendamento mensal](agendamento-mensal.md).
+> Registros antigos de coleta única permanecem únicos até serem substituídos
+> explicitamente no painel. O histórico e os artefatos anteriores foram preservados.
+
 # Coleta por data e hora — LAB 0.3.2
 
 ## Uso
