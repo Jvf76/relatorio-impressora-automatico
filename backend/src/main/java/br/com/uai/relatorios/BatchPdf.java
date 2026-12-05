@@ -27,12 +27,6 @@ final class BatchPdf {
         var out = new ByteArrayOutputStream()) {
       var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
       List<String> lines = new ArrayList<>();
-      lines.add("Uai Telecom - Relatorio consolidado de impressoras");
-      lines.add("Solicitacao: " + id);
-      lines.add("Solicitado em: " + date(created));
-      lines.add("Contadores acumulados. Nao representam o consumo mensal.");
-      lines.add("Documento gerado pelo sistema; nao e o relatorio nativo do fabricante.");
-      lines.add("");
       for (var r : rows) {
         lines.add("Loja: " + safe(r.get("store_name")));
         lines.add("Modelo: " + safe(r.get("model")) + " | Serie: " + safe(r.get("serial")));

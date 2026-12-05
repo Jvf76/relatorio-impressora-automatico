@@ -88,6 +88,14 @@ class BatchTest {
       String text = new PDFTextStripper().getText(d);
       assertTrue(text.contains("237416"));
       assertTrue(text.contains("Loja teste"));
+      assertTrue(text.strip().startsWith("Loja: Loja teste"));
+      assertFalse(text.contains("Solicitacao:"));
+      assertFalse(text.contains("Solicitado em:"));
+      assertFalse(text.contains("Contadores acumulados"));
+      assertFalse(text.contains("Documento gerado"));
+      assertTrue(text.contains("Modelo: Lexmark MX511de | Serie: TEST12345"));
+      assertTrue(text.contains("Coleta:"));
+      assertTrue(text.contains("-03:00"));
     }
     assertThrows(
         IllegalArgumentException.class,

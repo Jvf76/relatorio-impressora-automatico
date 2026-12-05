@@ -84,3 +84,16 @@ minute; configurações existentes continuam no minuto zero. O painel permite
 14h30, por exemplo, sempre em Brasília. Isto não habilita o envio mensal
 consolidado, ainda pendente. Testes: 24 backend aprovados; formulário com minutos
 validado em Chromium com API simulada. Não exige atualização do Windows.
+
+## PDF simplificado — 05/12/2026
+
+Para cada loja com leitura normal, o PDF passa a conter somente Loja,
+Modelo/Série, Lados monocromáticos impressos — Total e Coleta (Brasília).
+Removidos título geral, UUID, horário da solicitação e textos introdutórios.
+Metadados/auditoria continuam no banco. Lojas sem leitura e alertas de contador
+continuam identificados. PDFs já congelados para envio não são reescritos.
+25 testes de backend aprovados, incluindo conteúdo do PDF simplificado e fuso.
+Publicação preparada com cópia do frontend atualmente instalado, sem mudanças
+no painel ou Windows, em /home/agenda/entregas-impressoras/pdf-limpo-20261205.
+O usuário confirmou uma coleta central real da Lexmark em 05/12/2026 às 08:32:31
+(Brasília), contador 237418. Isto não comprova envio SMTP ou outros modelos.
