@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${DOTNET:=dotnet}"
-: "${VERSION:=0.3.3}"
+: "${VERSION:=0.3.4}"
 : "${WEBVIEW_DIR:?Diretório oficial extraído do WebView2 Fixed x64}"
 : "${WEBVIEW_CAB:?CAB oficial correspondente}"
 : "${ISCC:?Caminho do compilador Inno Setup}"

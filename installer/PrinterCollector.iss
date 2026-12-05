@@ -1,5 +1,5 @@
 #ifndef Version
-#define Version "0.3.3"
+#define Version "0.3.4"
 #endif
 #ifndef Payload
 #error Payload must point to the published win-x64 directory
@@ -19,6 +19,7 @@ OutputDir=..\artifacts
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern
+SetupIconFile=..\collector\PrinterCollector\Assets\uai-telecom.ico
 MinVersion=10.0.17763
 LicenseFile=..\legal\webview2-license.txt
 DisableProgramGroupPage=yes
@@ -32,7 +33,7 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 [Files]
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
-Name: "{group}\Uai Relatórios de Impressoras"; Filename: "{app}\RelatorioImpressoras.exe"
+Name: "{group}\Uai Relatórios de Impressoras"; Filename: "{app}\RelatorioImpressoras.exe"; IconFilename: "{app}\RelatorioImpressoras.exe"; IconIndex: 0
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "UaiRelatorios"; ValueData: """{app}\RelatorioImpressoras.exe"" --background"; Flags: uninsdeletevalue
 [Run]
